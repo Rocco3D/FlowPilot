@@ -61,6 +61,8 @@ flowpilot doctor
 
 Questo controlla che Chrome sia in esecuzione, che la connessione API funzioni e che tu sia collegato. Ti avvisa anche quando è disponibile una versione più recente di FlowPilot.
 
+Con `flowpilot login --wait` il comando aspetta che chiudi la finestra, poi controlla l'accesso e stampa `Accesso effettuato: sì` o `no` (`signedIn` con `--json`); senza accesso esce con codice 1. Serve quando l'accesso lo avvia un altro programma, che deve sapere quando è finito.
+
 ## Genera
 
 ### Generazione di immagini

@@ -7,6 +7,8 @@ export interface Ctx {
   pollMs: number;
   /** Opens the plain Chrome sign-in window and returns the profile directory (injectable for tests). */
   openLogin?: (profile?: string) => Promise<string>;
+  /** Resolves when the sign-in window on this profile is closed (injectable for tests). */
+  waitForLogin?: (profileDir: string) => Promise<void>;
   /** Process killer and browser closer used by `stop` (injectable for tests). */
   stopDeps?: StopDeps;
 }

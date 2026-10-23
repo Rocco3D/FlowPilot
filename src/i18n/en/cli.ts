@@ -24,6 +24,9 @@ export default {
   "doctor.modelMissing": "Model {configured} is no longer offered by Flow. Available: {available}",
   "login.description": "Sign in to Google Flow in a plain Chrome window",
   "login.profileOption": "Profile name",
+  "login.waitOption": "Wait until the Chrome window is closed, then check the sign-in",
+  "login.waiting":
+    "A Chrome window opened (profile: {dir}).\nSign in with your Google account in that window and accept Flow's terms if asked.\nThen close the window: FlowPilot waits for it and checks the sign-in.",
   "login.instructions":
     "A Chrome window opened (profile: {dir}).\nSign in with your Google account in that window and accept Flow's terms if asked.\nThen close the window and run: flowpilot doctor",
   "selftest.description": "Run the service self-test",

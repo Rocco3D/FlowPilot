@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `flowpilot login --wait` waits until the sign-in window is closed, then checks the sign-in and prints the result (`signedIn` with `--json`), exiting with code 1 without the sign-in, so a program running the sign-in knows when it is done
+
 ### Changed
 
 - With `showBrowser` on, the automation window is a Chrome app window: the Flow page only, without tabs, address bar or side bar

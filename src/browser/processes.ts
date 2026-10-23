@@ -48,6 +48,25 @@ export async function findChromeProcesses(
   }
 }
 
+/**
+ * Waits for the Chrome on this profile to quit: first for it to show up (at most `startMs`, since a
+ * Chrome just spawned is not listed at once), then until those processes are gone. Only the ones found
+ * first count: the service may start its own Chrome on the same profile meanwhile.
+ */
+export async function waitForChromeExit(
+  profileDir: string,
+  opts: { pollMs?: number; startMs?: number } = {},
+): Promise<void> {
+  const pollMs = opts.pollMs ?? 1000;
+  const startBy = Date.now() + (opts.startMs ?? 15000);
+  let pids = await findChromeProcesses(profileDir);
+  while (pids.length === 0 && Date.now() <= startBy) {
+    await delay(pollMs);
+    pids = await findChromeProcesses(profileDir);
+  }
+  while (pids.some(isAlive)) await delay(pollMs);
+}
+
 function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);

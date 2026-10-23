@@ -61,6 +61,8 @@ flowpilot doctor
 
 This checks that Chrome is running, the API connection works, and you're signed in. It also tells you when a newer FlowPilot version is available.
 
+With `flowpilot login --wait` the command waits until you close the window, then checks the sign-in and prints `Signed in: yes` or `no` (`signedIn` with `--json`); without the sign-in it exits with code 1. Use it when another program runs the sign-in and has to know when it is done.
+
 ## Generate
 
 ### Image generation

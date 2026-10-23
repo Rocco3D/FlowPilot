@@ -25,6 +25,9 @@ export default {
     "Il modello {configured} non è più offerto da Flow. Disponibili: {available}",
   "login.description": "Accedi a Google Flow in una finestra Chrome ordinaria",
   "login.profileOption": "Nome profilo",
+  "login.waitOption": "Aspetta che la finestra Chrome sia chiusa, poi controlla l'accesso",
+  "login.waiting":
+    "Si è aperta una finestra Chrome (profilo: {dir}).\nAccedi con il tuo account Google in quella finestra e accetta i termini di Flow se richiesto.\nPoi chiudi la finestra: FlowPilot aspetta e controlla l'accesso.",
   "login.instructions":
     "Si è aperta una finestra Chrome (profilo: {dir}).\nAccedi con il tuo account Google in quella finestra e accetta i termini di Flow se richiesto.\nPoi chiudi la finestra ed esegui: flowpilot doctor",
   "selftest.description": "Esegui l'auto-test del servizio",

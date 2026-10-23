@@ -145,6 +145,9 @@ export class BrowserSession {
       `--user-data-dir=${this.profileDir}`,
       "--no-first-run",
       "--no-default-browser-check",
+      // Chrome would reopen where the profile's last window was, off-screen when FlowPilot ran it hidden.
+      "--window-position=-7,0",
+      "--window-size=1011,1057",
       FLOW_URL,
     ]);
     return this.profileDir;
