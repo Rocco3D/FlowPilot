@@ -44,6 +44,7 @@ What a job needs on the project page:
 | Viewer _Download media_ button                                                                          | Downloading each result                                                     |
 | Quality menu (`1K Original size`, `2K Upscaled`, `720p Original size`, `1080p Upscaled`, `4K Upscaled`) | Choosing the download quality                                               |
 | Viewer thumbnail rail                                                                                   | Listing the media of a project                                              |
+| Result _More options_ menu, _Rename_ item, title field being edited                                     | Renaming a result in Flow, when the job asks for it                         |
 
 ## How a job runs
 
@@ -83,8 +84,9 @@ asked for, so a request that silently ran with another model is a failure, not a
 ## What it does not do
 
 - **Agent mode**: not driven. It is detected, and if it cannot be turned off the job fails with `agent_mode_on`.
-- **Renaming results in Flow**: not done. Flow reuses titles and makes them unreadable; results keep the names
-  FlowPilot gives them on disk. Only a new project is named, when the job asks for a name.
+- **Renaming results in Flow** without being asked: Flow reuses titles and makes them unreadable, and a job renames its
+  results to `<project>-<file>` only with `renameInFlow`. On the grid, the _More options_ button of a result shows
+  only while the pointer is on its tile; _Rename_ turns its title into a field, and the new title is saved with Enter.
 - **Batch jobs**: one job per project page state, one at a time.
 
 ## When Flow changes

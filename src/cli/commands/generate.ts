@@ -25,6 +25,7 @@ interface GenerateOpts extends JsonOpt {
   upscale?: "original" | "1080p" | "4k";
   maxCredits?: number;
   confirm?: boolean;
+  renameInFlow?: boolean;
   wait: boolean;
 }
 
@@ -76,6 +77,7 @@ function buildRequest(type: JobType, opts: GenerateOpts): JobRequestInput {
     upscale: opts.upscale,
     maxCredits: opts.maxCredits,
     confirm: opts.confirm,
+    renameInFlow: opts.renameInFlow,
   };
 }
 
@@ -117,7 +119,7 @@ async function askProject(
 async function waitForJob(
   client: Awaited<ReturnType<typeof connect>>,
   job: Job,
-  opts: GenerateOpts,
+  opts: JsonOpt,
   ctx: Ctx,
 ): Promise<Job> {
   let last = "";
@@ -159,6 +161,7 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
     .option("--upscale <resolution>", t("cli.generate.upscaleOption"))
     .option("--max-credits <n>", t("cli.generate.maxCreditsOption"), number)
     .option("--confirm", t("cli.generate.confirmOption"))
+    .option("--rename-in-flow", t("cli.generate.renameInFlowOption"))
     .addOption(new Option("--wait", t("cli.generate.waitOption")).default(true))
     .option("--no-wait", t("cli.generate.noWaitOption"))
     .option("--json", t("cli.jsonOption"))
@@ -167,25 +170,56 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
       const client = await connect(command);
       const newProject = await askProject(client, opts);
       if (newProject !== undefined) request.newProject = newProject;
-      let job = await client.createJob(request);
+      const job = await client.createJob(request);
       if (!opts.wait) {
         show(opts, job, () => t("cli.generate.queued", { id: job.id }));
         return;
       }
-      job = await waitForJob(client, job, opts, ctx);
-      if (job.status !== "done") {
-        throw new FlowPilotError(job.error?.code ?? job.status, "cli.generate.failed", {
-          id: job.id,
-          message: job.error?.message ?? job.status,
-        });
-      }
-      show(opts, job, () =>
-        [...(job.note ? [job.note] : []), ...job.results.map((r) => r.path)].join("\n"),
-      );
+      await finishJob(client, job, opts, ctx);
     });
+}
+
+/** Waits for the job, then prints its files, or fails with its error. */
+async function finishJob(
+  client: Awaited<ReturnType<typeof connect>>,
+  job: Job,
+  opts: JsonOpt,
+  ctx: Ctx,
+): Promise<void> {
+  job = await waitForJob(client, job, opts, ctx);
+  if (job.status !== "done") {
+    throw new FlowPilotError(job.error?.code ?? job.status, "cli.generate.failed", {
+      id: job.id,
+      message: job.error?.message ?? job.status,
+    });
+  }
+  show(opts, job, () =>
+    [...(job.note ? [job.note] : []), ...job.results.map((r) => r.path)].join("\n"),
+  );
 }
 
 export function registerGenerate(program: Command, ctx: Ctx): void {
   register(program, "video", ctx);
   register(program, "image", ctx);
+  program
+    .command("retry")
+    .description(t("cli.retry.description"))
+    .argument("<id>", t("cli.job.idArgument"))
+    .addOption(new Option("--wait", t("cli.generate.waitOption")).default(true))
+    .option("--no-wait", t("cli.generate.noWaitOption"))
+    .option("--json", t("cli.jsonOption"))
+    .action(async (id: string, opts: JsonOpt & { wait: boolean }, command: Command) => {
+      const client = await connect(command);
+      const job = await client.retryJob(id);
+      // No question asked: the retry spends credits like a new job, and the user is told so.
+      if (!opts.json) {
+        const key = job.request.type === "download" ? "cli.retry.queued" : "cli.retry.spends";
+        console.log(t(key, { id: job.id, of: id }));
+      }
+      if (!opts.wait) {
+        if (opts.json) show(opts, job, () => "");
+        return;
+      }
+      await finishJob(client, job, opts, ctx);
+    });
 }

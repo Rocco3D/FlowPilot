@@ -6,7 +6,7 @@ import { ZodError } from "zod";
 import { t } from "../i18n/index.js";
 import type { FlowDriver } from "../flow/driver.js";
 import { loadConfig, setConfigValue } from "../core/config.js";
-import { monthTotal } from "../core/credits.js";
+import { monthEstimate, monthTotal } from "../core/credits.js";
 import { FlowPilotError } from "../core/errors.js";
 import type { Logger } from "../core/logger.js";
 import type { JobStore } from "../core/jobs.js";
@@ -90,6 +90,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   project_ambiguous: 409,
   job_not_found: 404,
   job_not_cancellable: 409,
+  job_not_retryable: 409,
   job_running: 409,
   bad_request: 400,
   unauthorized: 401,
@@ -188,6 +189,7 @@ export function createHttpServer(deps: HttpDeps): http.Server {
     if (is("GET", 1, "jobs")) return send(res, 200, store.list());
     if (is("GET", 2, "jobs")) return send(res, 200, requireJob(b!));
     if (is("DELETE", 2, "jobs")) return send(res, 200, queue.cancel(b!));
+    if (is("POST", 3, "jobs") && c === "retry") return send(res, 201, queue.retry(b!));
     if (is("GET", 4, "jobs") && c === "files") return sendFile(res, b!, d!);
     if (is("GET", 1, "projects")) return send(res, 200, await driver.listProjects());
     if (is("DELETE", 2, "projects")) {
@@ -214,6 +216,7 @@ export function createHttpServer(deps: HttpDeps): http.Server {
       const flowBalance = await driver.balance?.().catch(() => undefined);
       return send(res, 200, {
         monthTotal: total,
+        monthEstimate: monthEstimate(undefined, deps.dataDir),
         maxCreditsPerJob: cfg.maxCreditsPerJob,
         monthlyCreditLimit: cfg.monthlyCreditLimit,
         remaining: cfg.monthlyCreditLimit - total,

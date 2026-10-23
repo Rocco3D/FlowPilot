@@ -14,7 +14,11 @@ import type {
 export interface FlowJobResult {
   results: JobResult[];
   credits: number;
+  /** Credits actually spent, from the balance before and after the job, when both are known. */
+  spent?: number;
   balance?: number;
+  /** Something the user should know about how the job ran, in words. */
+  note?: string;
   /** The model the job ran with, which can differ from the requested one. */
   modelUsed?: string;
   /** Set when a configured default model Flow no longer offers was swapped for its successor. */

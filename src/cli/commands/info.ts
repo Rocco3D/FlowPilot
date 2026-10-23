@@ -112,6 +112,7 @@ export function registerInfo(program: Command): void {
       show(opts, c, () =>
         [
           t("cli.credits.month", { value: c.monthTotal }),
+          t("cli.credits.monthEstimate", { value: c.monthEstimate }),
           t("cli.credits.remaining", { value: c.remaining }),
           t("cli.credits.perJob", { value: c.maxCreditsPerJob }),
           t("cli.credits.monthly", { value: c.monthlyCreditLimit }),

@@ -61,8 +61,9 @@ What to know:
   `<project>-media-<id>`.
 - Flow reuses titles, so the list can show two media with the same title. Use the id.
 
-There is no automatic retry. A failed job stays failed and the queue moves on to the next one; run it again
-yourself once you know why it failed.
+There is no automatic retry. A failed job stays failed and the queue moves on to the next one; once you know why it
+failed, run it again with `flowpilot retry <id>` (`POST /jobs/:id/retry`, `retry_job`). The retry is a new job with
+the same request, and it spends the credits again.
 
 ## Download quality
 
@@ -136,8 +137,12 @@ hand to see what FlowPilot did about it.
 
 ## Credits are Flow's decision
 
-FlowPilot reads the cost Flow shows for the chosen settings, checks it against your limits, and records what the
-generation actually cost. Flow is what charges the account, and it can change prices and plans: the costs in the
+FlowPilot reads the cost Flow shows for the chosen settings, checks it against your limits, and records it. After the
+job it reads the balance, and when it knows the balance from before (the last one it read, after the previous job or
+from `flowpilot credits`) it records the difference as what the job spent; the monthly limit counts that figure. The
+difference is all FlowPilot sees: credits spent in Flow by hand, or by another installation, between the two readings
+are counted as spent by the job. The first job after the service starts has no balance from before, unless
+`flowpilot credits` read one, and a balance that went up (new monthly credits, a top-up) is not counted. Flow is what charges the account, and it can change prices and plans: the costs in the
 README are the ones observed in October 2026, not a promise. `flowpilot credits` shows what has been spent and what
 is left.
 

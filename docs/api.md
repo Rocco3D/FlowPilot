@@ -45,12 +45,12 @@ All responses are JSON. Error responses use this format:
 
 ### Status Codes
 
-- **201**: Created (successful `POST /jobs` or `POST /media/download`)
+- **201**: Created (successful `POST /jobs`, `POST /jobs/:id/retry` or `POST /media/download`)
 - **400**: Bad request (bad_request, config errors)
 - **401**: Unauthorized (missing or invalid token)
 - **403**: Forbidden (bad_host: the `Host` header does not match the service address)
 - **404**: Not found (job_not_found, not_found, project_not_found)
-- **409**: Conflict (job_not_cancellable, job_running, project_ambiguous)
+- **409**: Conflict (job_not_cancellable, job_not_retryable, job_running, project_ambiguous)
 - **413**: Payload too large (body over 1 MB)
 - **500**: Server error (any other error code, e.g. chrome_not_found, internal)
 
@@ -234,6 +234,7 @@ Provide a JSON object with the following fields (from `JobRequest`):
 - `upscale` (string, optional): Download quality: "original", "1080p" (the 2K upscale for images) or "4k". Left out, the best quality the user's Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original. A quality asked for is the only one tried: if Flow does not offer it, shows it disabled, or offers it only after a plan upgrade, the job fails with `download_tier_locked` or `upscale_unavailable` instead of downloading another quality
 - `maxCredits` (integer, optional): Per-job credit limit for this job; it can only lower `maxCreditsPerJob`, never raise it (raise it with `confirm`)
 - `confirm` (boolean, optional): `true` lets this job exceed both the per-job and monthly credit limits, whatever `maxCredits` says
+- `renameInFlow` (boolean, optional): `true` renames each result in Flow to `<project>-<file>`, the name of its file without the extension, from the result's _Rename_ menu item. It writes to the user's project, so it is off unless asked for. A rename that fails does not fail the job: the file is downloaded, and `note` names the results Flow did not rename
 
 **Response (201):**
 
@@ -352,6 +353,7 @@ Retrieves details of a specific job.
   "startedAt": "2026-10-02T14:30:00.020Z",
   "finishedAt": "2026-10-02T14:30:40.500Z",
   "credits": 0,
+  "spent": 0,
   "balance": 640,
   "results": [
     {
@@ -391,6 +393,14 @@ Cancels a queued job. Only queued jobs can be cancelled; attempting to cancel a 
 **Response:**
 
 The cancelled job (HTTP 200), with `status` set to `cancelled` and `finishedAt` set.
+
+### POST /jobs/:id/retry
+
+Queues a failed job again, as a new job with the same request. It spends the credits again, like a new job, within the same credit limits. Only a failed job can be retried; any other returns HTTP 409 with `job_not_retryable`.
+
+**Response:**
+
+The new job (HTTP 201), with `status` set to `queued` and `retryOf` set to the id of the failed job.
 
 ### GET /jobs/:id/files/:index
 
@@ -590,6 +600,7 @@ Retrieves credit information for the account.
 ```json
 {
   "monthTotal": 250,
+  "monthEstimate": 245,
   "maxCreditsPerJob": 20,
   "monthlyCreditLimit": 1000,
   "remaining": 750,
@@ -602,7 +613,8 @@ Retrieves credit information for the account.
 
 **Fields:**
 
-- `monthTotal` (integer): Credits spent this month through FlowPilot (FlowPilot's own ledger).
+- `monthTotal` (integer): Credits spent this month through FlowPilot (FlowPilot's own ledger): for each job, what the Flow balance says it spent when that is known (`spent`), else the cost Flow estimated before the submit. The monthly limit counts this figure.
+- `monthEstimate` (integer): The estimates alone of this month's jobs, to compare with `monthTotal`.
 - `maxCreditsPerJob` (integer): Maximum credits allowed per job.
 - `monthlyCreditLimit` (integer): Monthly credit budget configured in FlowPilot.
 - `remaining` (integer): `monthlyCreditLimit` minus `monthTotal`.
@@ -671,11 +683,13 @@ The `Job` object represents a generation task, or the download of a media alread
 - `createdAt` (string): ISO 8601 timestamp when the job was created.
 - `startedAt` (string, optional): ISO 8601 timestamp when generation started.
 - `finishedAt` (string, optional): ISO 8601 timestamp when the job completed.
-- `credits` (integer, optional): Credits spent on this job.
+- `credits` (integer, optional): Credits Flow estimated for this job before the submit.
+- `spent` (integer, optional): Credits the job really spent: the balance before the job minus the balance after it. The balance before is the last one FlowPilot read (after the previous job, or from `GET /credits`), so credits spent in Flow outside FlowPilot between the two readings are counted in it. Missing when either balance is unknown or the balance went up (new monthly credits, a top-up).
 - `balance` (integer, optional): Google Flow credits left on the account after the job, read from Flow. Missing when Flow could not be read.
 - `results` (array): List of downloaded files (empty until the job completes), each with `path`, `type` and, when known, `mediaId`. A file counts only when it is on disk and not empty; otherwise the job fails with `download_failed`.
 - `modelUsed` (string, optional): The model the job really ran with. It differs from `request.model` when a configured default model Flow no longer offers was replaced by its successor, so a client can read what ran without parsing the note.
-- `note` (string, optional): Something worth telling the user about how the job ran, in words. Present when a configured default model Flow no longer offers was replaced by its successor, so the client can show why the job used a different model.
+- `note` (string, optional): Something worth telling the user about how the job ran, in words. Present when a configured default model Flow no longer offers was replaced by its successor, so the client can show why the job used a different model, and when Flow did not rename some results asked for with `renameInFlow`.
+- `retryOf` (string, optional): The id of the failed job this job retries (`POST /jobs/:id/retry`).
 - `error` (object, optional): Error details if the job failed.
   - `code` (string): Error code (e.g., "credits_over_job_limit", "agent_mode_on").
   - `message` (string): Human-readable message. When a generation fails after finding its results in Flow (for example while downloading them), the message lists their ids for an image job (a video tile in Flow carries no id), to download them with `POST /media/download` instead of generating them again; `GET /media` finds them otherwise.
@@ -689,7 +703,7 @@ Jobs progress through the following statuses:
 - `running`: Generation in progress, or a download job opening its project.
 - `downloading`: Downloading the content.
 - `done`: Completed successfully.
-- `failed`: The job failed.
+- `failed`: The job failed. Can be retried.
 - `cancelled`: Job was cancelled by the user.
 - `interrupted`: Job was interrupted (e.g., server shutdown).
 

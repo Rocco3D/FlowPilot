@@ -51,6 +51,7 @@ export default {
   "refs.notAttached": "Expected {expected} new references in the prompt area but found {found}.",
   "refs.rightsNotAccepted":
     "Flow asks to confirm the rights to the uploaded file {path}, but acceptUploadRights is off. Run: flowpilot config set acceptUploadRights true",
+  "rename.failed": "Flow did not rename these results, whose files are saved anyway: {names}.",
   "download.viewerNotOpened": "Flow did not open the result viewer.",
   "download.tierLocked":
     "Flow does not let this account download the requested quality: it shows it disabled or asks for a plan upgrade.",

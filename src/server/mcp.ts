@@ -28,6 +28,10 @@ const PROJECT =
   "Before the first generation of a conversation, ask the user whether to continue an existing Flow project " +
   "(list_projects) or start a new one, then pass `project` (a name or id) or `newProject` (true, or the name to " +
   "give it); with neither, the job runs in the most recent project.";
+const RENAME =
+  "renameInFlow: true renames each result in Flow to <project>-<file>, the name of its file without the extension; " +
+  "it writes to the user's project, so pass it only when the user asks. A rename that fails leaves the file " +
+  "downloaded and is reported in `note`.";
 const WAIT =
   `wait (default true) polls until the job finishes, for at most ${MAX_WAIT_MS / 1000} seconds, and returns the ` +
   "result file paths; if the job is still running it returns { still_running: true, id, status } with no error, " +
@@ -148,7 +152,7 @@ export function createMcpServer(
 
   tool(
     "generate_video",
-    `Generate a video with Google Flow. ${COSTS} ${CONFIRM} ${PROJECT} ${WAIT}`,
+    `Generate a video with Google Flow. ${COSTS} ${CONFIRM} ${PROJECT} ${RENAME} ${WAIT}`,
     generateShape,
     async ({ wait, ...req }) =>
       finish(await client.createJob(JobRequest.parse({ ...req, type: "video" })), wait),
@@ -156,7 +160,7 @@ export function createMcpServer(
 
   tool(
     "generate_image",
-    `Generate an image with Google Flow. ${COSTS} ${PROJECT} ${WAIT}`,
+    `Generate an image with Google Flow. ${COSTS} ${PROJECT} ${RENAME} ${WAIT}`,
     generateShape,
     async ({ wait, ...req }) =>
       finish(await client.createJob(JobRequest.parse({ ...req, type: "image" })), wait),
@@ -222,6 +226,14 @@ export function createMcpServer(
     idShape,
     ({ id }) => client.cancelJob(id),
   );
+  tool(
+    "retry_job",
+    "Retry a failed FlowPilot job by id: it queues a new job with the same request, whose `retryOf` is the id of " +
+      "the failed one. Only a failed job can be retried. It spends the credits again, like a new job, within the " +
+      `same credit limits. ${CONFIRM} ${WAIT}`,
+    { id: z.string(), wait: z.boolean().default(true) },
+    async ({ id, wait }) => finish(await client.retryJob(id), wait),
+  );
   toolNoArgs(
     "list_models",
     `List the available models with ratios, durations and credit costs. ${COSTS}`,
@@ -230,7 +242,9 @@ export function createMcpServer(
   toolNoArgs(
     "get_credits",
     "Show the Google Flow credits spent this month through FlowPilot, the remaining credits and the " +
-      "configured limits. `flowBalance.credits` is the real balance of the Google Flow account, read from Flow.",
+      "configured limits. `monthTotal` counts what the Flow balance says each job spent when it is known, else " +
+      "Flow's estimate; `monthEstimate` counts the estimates alone. `flowBalance.credits` is the real balance of " +
+      "the Google Flow account, read from Flow.",
     () => client.credits(),
   );
   toolNoArgs("selftest", "Run the FlowPilot service self-test.", () => client.selftest());

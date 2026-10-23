@@ -185,6 +185,14 @@ export const selectors = {
     describe: 'Viewer button "Button to open image cropping menu"',
     locate: (page) => page.getByRole("button", { name: /image cropping menu/i }),
   },
+  renameMenuItem: {
+    describe: 'Item "Rename" of a result\'s "More options" menu',
+    locate: (page) => page.locator("[role=menuitem]:visible").filter({ hasText: /rename/i }),
+  },
+  renameInput: {
+    describe: 'Result title field being edited (input "Editable text" with class "editing")',
+    locate: (page) => page.locator('input[aria-label="Editable text"].editing'),
+  },
   downloadMediaButton: {
     describe: 'Viewer button "Download media"',
     locate: (page) => page.getByRole("button", { name: "Download media", exact: true }),
@@ -313,6 +321,19 @@ export const tileByResult = (page: Page, item: { src: string; mediaId?: string }
 /** Tile at the recorded position among the page's video tiles. */
 export const videoTileAt = (page: Page, index: number) =>
   page.locator("flow-video-tile").nth(index);
+/** The grid tile around a result tile: it holds the "More options" button and the result's title. */
+export const gridTileOf = (tile: Locator) =>
+  tile.locator("xpath=ancestor-or-self::flow-grid-tile-container[1]");
+/** The "More options" button of a grid tile, shown while the pointer is on the tile. */
+export const moreOptionsButton = (gridTile: Locator) =>
+  gridTile.locator('button[aria-label="More options"]');
+/**
+ * The button of a grid tile named after the result's title, looked for on the whole grid: a video tile is drawn again
+ * once renamed, so a locator built from its old thumbnail no longer finds it. By attribute, not by role: a video tile
+ * hides its buttons while the pointer is elsewhere.
+ */
+export const tileTitle = (page: Page, title: string) =>
+  page.locator(`flow-grid-tile-container button[aria-label=${JSON.stringify(title)}]`);
 // Only visible items: Flow keeps hidden menu instances in the DOM.
 export const tierItem = (page: Page, tier: RegExp) =>
   page.locator("[role=menuitem]:visible").filter({ hasText: tier });

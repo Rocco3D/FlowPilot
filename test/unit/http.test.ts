@@ -309,6 +309,7 @@ describe("credits and config", () => {
   it("reports credits", async () => {
     expect(await (await call("GET", "/credits")).json()).toEqual({
       monthTotal: 0,
+      monthEstimate: 0,
       maxCreditsPerJob: 20,
       monthlyCreditLimit: 1000,
       remaining: 1000,

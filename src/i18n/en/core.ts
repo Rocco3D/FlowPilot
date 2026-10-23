@@ -3,6 +3,7 @@ export default {
   "jobs.notFound": "Job not found: {id}",
   "projects.ambiguous": "More than one project is named {name}: use its id ({ids}).",
   "queue.notCancellable": "Job {id} cannot be cancelled because it is {status}",
+  "queue.notRetryable": "Job {id} cannot be retried because it is {status}: only a failed job can",
   "queue.modelReplaced":
     "The configured model {from} is no longer offered by Flow, so this job used {to}.",
   "queue.modelReplacedConfigUpdated":

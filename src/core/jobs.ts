@@ -10,7 +10,7 @@ export class JobStore {
 
   constructor(private readonly dir: string = path.join(dataDir(), "jobs")) {}
 
-  create(request: QueueRequest): Job {
+  create(request: QueueRequest, retryOf?: string): Job {
     const parsed = QueueRequest.parse(request);
     // Strictly increasing timestamps keep ids sorted by creation order.
     const ms = Math.max(Date.now(), this.lastMs + 1);
@@ -23,6 +23,7 @@ export class JobStore {
       status: "queued",
       createdAt,
       results: [],
+      ...(retryOf !== undefined ? { retryOf } : {}),
     };
     this.save(job);
     return job;

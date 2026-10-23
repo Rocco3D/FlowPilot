@@ -2,7 +2,7 @@ import type { Page } from "playwright-core";
 import { BrowserSession } from "../browser/session.js";
 import { loadConfig } from "../core/config.js";
 import { FlowPilotError } from "../core/errors.js";
-import { checkSpend, jobLimit, recordSpend } from "../core/credits.js";
+import { annotateSpend, checkSpend, jobLimit, recordSpend } from "../core/credits.js";
 import { createLogger } from "../core/logger.js";
 import type {
   FlowBalance,
@@ -19,7 +19,7 @@ import type {
 import { t } from "../i18n/index.js";
 import { readBalance } from "./balance.js";
 import { clearComposer } from "./cleanup.js";
-import { downloadMedia, downloadResult, writeSummary } from "./download.js";
+import { downloadMedia, downloadResult, resultBaseName, writeSummary } from "./download.js";
 import type { FlowDriver, FlowJobResult } from "./driver.js";
 import { discoverModels } from "./models.js";
 import { listMedia } from "./media.js";
@@ -33,9 +33,10 @@ import {
   openProject,
 } from "./navigation.js";
 import { fillPrompt } from "./prompt.js";
+import { renameResult } from "./rename.js";
 import { assertFilesExist, attachReferences, planReferences } from "./references.js";
 import { type ResultItem, snapshotResults, waitForResults } from "./results.js";
-import { PROJECT_PATH_RE } from "./selectors.js";
+import { PROJECT_PATH_RE, selectors } from "./selectors.js";
 import { runSelftest } from "./selftest.js";
 import {
   applySettings,
@@ -252,6 +253,8 @@ export class RealFlowDriver implements FlowDriver {
     const references = planReferences(request);
     assertFilesExist(references);
     const config = loadConfig();
+    // The balance before the job is the last one read: reading it again would add seconds to every job.
+    const balanceBefore = this.lastBalance?.credits;
     const page = await this.session.page();
     await this.openProjectFor(page, request.project, request.newProject);
     await ensureClassicComposer(page);
@@ -299,16 +302,27 @@ export class RealFlowDriver implements FlowDriver {
           ...(file.mediaId ? { mediaId: file.mediaId } : {}),
         });
       }
+      const note = request.renameInFlow ? await this.renameResults(page, job.id, items) : undefined;
       // The balance is a bonus: a failed read never fails a finished job.
       const balance = await readBalance(page)
         .then((credits) => this.remember(credits).credits)
         .catch(() => undefined);
+      // A balance that went up (monthly credits, a top-up) says nothing about this job.
+      const spent =
+        balance !== undefined && balanceBefore !== undefined && balanceBefore >= balance
+          ? balanceBefore - balance
+          : undefined;
+      if (balance !== undefined) {
+        annotateSpend(job.id, { balance, ...(spent !== undefined ? { spent } : {}) });
+      }
       return {
         results,
         credits: cost,
+        ...(spent !== undefined ? { spent } : {}),
         modelUsed: model,
         ...(modelReplaced ? { modelReplaced } : {}),
         ...(balance !== undefined ? { balance } : {}),
+        ...(note ? { note } : {}),
       };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -320,6 +334,26 @@ export class RealFlowDriver implements FlowDriver {
         { reason, url: projectUrl, media },
       );
     }
+  }
+
+  /** Renames each result in Flow to `<project>-<file>`; returns a note naming the ones Flow did not rename. */
+  private async renameResults(
+    page: Page,
+    jobId: string,
+    items: ResultItem[],
+  ): Promise<string | undefined> {
+    const project = await selectors.projectTitle
+      .locate(page)
+      .first()
+      .inputValue({ timeout: 5000 })
+      .catch(() => "");
+    const log = createLogger({ level: loadConfig().logLevel });
+    const failed: string[] = [];
+    for (const [i, item] of items.entries()) {
+      const name = `${project}-${resultBaseName(jobId, i + 1)}`;
+      if (!project || !(await renameResult(page, item, name, log))) failed.push(name);
+    }
+    return failed.length > 0 ? t("flow.rename.failed", { names: failed.join(", ") }) : undefined;
   }
 
   async close(options: { closeBrowser?: boolean } = {}): Promise<void> {

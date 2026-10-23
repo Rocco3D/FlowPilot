@@ -141,7 +141,7 @@ export async function leaveViewer(page: Page): Promise<void> {
  * Finds the result tile by its stable media id, with the src as fallback; if Flow re-rendered it,
  * by the recorded tile position.
  */
-async function findTile(page: Page, item: ResultItem): Promise<Locator> {
+export async function findTile(page: Page, item: ResultItem): Promise<Locator> {
   const matches = tileByResult(page, item);
   // A video matches its flow-video-tile and the container around it; its buttons are reached only from the tile.
   const video = matches.and(page.locator("flow-video-tile"));

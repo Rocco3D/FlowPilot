@@ -133,6 +133,7 @@ senza terminale serve `--yes`.
 - `--upscale 4k`: Qualità del download: `original`, `1080p` (2K per le immagini) o `4k`. Se non indicata, FlowPilot scarica la qualità migliore che il tuo piano Flow offre: 4K se il piano la include, altrimenti l'upscale 1080p/2K, altrimenti l'originale. Una qualità chiesta che il piano non offre fa fallire il job
 - `--max-credits 10`: Abbassa il limite di crediti per job di questa esecuzione (non può mai aumentarlo)
 - `--confirm`: Consenti al job di superare i limiti per job e mensile
+- `--rename-in-flow`: Rinomina ogni risultato in Flow come `<progetto>-<file>`, il nome del suo file senza estensione. Scrive nel tuo progetto, quindi è spenta se non la chiedi. Una rinomina che non riesce lascia il file scaricato, e il job dice quali risultati non sono stati rinominati
 
 ## Modelli e crediti
 
@@ -193,6 +194,8 @@ flowpilot credits
 
 Il consumo e i limiti li conta FlowPilot. Lo stesso comando mostra anche il saldo reale dei tuoi crediti Google Flow, letto dal pannello dell'account di Flow. Mentre è in corso un job mostra l'ultimo saldo letto, senza toccare la pagina. Dopo ogni generazione, il risultato del job contiene il saldo rimasto (`balance`).
 
+FlowPilot controlla il costo che Flow mostra prima dell'invio, poi legge il saldo dopo il job. Quando conosce anche il saldo di prima (l'ultimo che ha letto: dopo il job precedente o da `flowpilot credits`), la differenza è quanto il job ha speso davvero (`spent` nel risultato del job). Il consumo del mese conta questa cifra quando è nota, altrimenti la stima di Flow; `flowpilot credits` mostra anche le sole stime. FlowPilot vede solo la differenza: i crediti che spendi in Flow da solo, o con un'altra installazione, fra le due letture vi sono compresi, e un saldo salito (nuovi crediti del mese, una ricarica) lascia fuori `spent`.
+
 ## Job e il servizio
 
 Una sola sessione Flow è in esecuzione alla volta. I job vengono eseguiti uno alla volta in una coda.
@@ -226,6 +229,14 @@ flowpilot cancel <id>
 ```
 
 Un job già in esecuzione o in download non si può annullare: il comando fallisce con `job_not_cancellable`.
+
+Rifai un job fallito:
+
+```bash
+flowpilot retry <id>
+```
+
+Il nuovo tentativo è un job nuovo con la stessa richiesta; `flowpilot job <id>` mostra quale job fallito rifà. Spende di nuovo i crediti, come un job nuovo, negli stessi limiti di crediti: il comando non chiede conferma, lo dice. Si può rifare solo un job fallito: qualunque altro fallisce con `job_not_retryable`.
 
 ### Media già in Flow
 

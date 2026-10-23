@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `flowpilot login --wait` waits until the sign-in window is closed, then checks the sign-in and prints the result (`signedIn` with `--json`), exiting with code 1 without the sign-in, so a program running the sign-in knows when it is done
+- `flowpilot retry <id>`, `POST /jobs/:id/retry` and the MCP tool `retry_job` queue a failed job again as a new job with the same request (`retryOf` names the failed one); it spends the credits again, within the same limits
+- A job records what it really spent (`spent`), from the Flow balance before and after it, when both are known; the monthly spending and limit count it instead of Flow's estimate, and `flowpilot credits` and `GET /credits` also show the estimates alone (`monthEstimate`)
+- `--rename-in-flow` and `renameInFlow` rename each result in Flow to `<project>-<file>`; a rename that fails leaves the file downloaded and is reported in `note`
 
 ### Changed
 

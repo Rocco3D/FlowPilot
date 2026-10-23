@@ -27,6 +27,8 @@ export const JobRequest = z.object({
   maxCredits: z.number().int().min(0).optional(),
   /** Overrides the credit limits for this job. */
   confirm: z.boolean().optional(),
+  /** Renames each result in Flow to `<project>-<file>`, the name of its file without the extension. */
+  renameInFlow: z.boolean().optional(),
   /**
    * Set by the service, never by the client: true when `model` came from the configured default, the only case in
    * which a model Flow retired may be replaced by its successor.
@@ -84,7 +86,13 @@ export const Job = z.object({
   createdAt: z.string(),
   startedAt: z.string().optional(),
   finishedAt: z.string().optional(),
+  /** Credits estimated by Flow before the submit. */
   credits: z.number().int().optional(),
+  /**
+   * Credits actually spent: the balance read before the job (the last one FlowPilot read) minus the balance after it.
+   * Absent when either is unknown.
+   */
+  spent: z.number().int().optional(),
   /** Google Flow credits left on the account after the job, read from Flow. */
   balance: z.number().int().optional(),
   results: z.array(JobResult),
@@ -92,6 +100,8 @@ export const Job = z.object({
   modelUsed: z.string().optional(),
   /** Something the user should know about how this job ran, in words. */
   note: z.string().optional(),
+  /** The id of the failed job this one retries. */
+  retryOf: z.string().optional(),
   error: JobError.optional(),
 });
 export type Job = z.infer<typeof Job>;

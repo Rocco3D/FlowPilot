@@ -54,6 +54,8 @@ export default {
     "Mi aspettavo {expected} nuovi riferimenti nell'area del prompt ma ne ho trovati {found}.",
   "refs.rightsNotAccepted":
     "Flow chiede di confermare i diritti sul file caricato {path}, ma acceptUploadRights è disattivato. Esegui: flowpilot config set acceptUploadRights true",
+  "rename.failed":
+    "Flow non ha rinominato questi risultati, i cui file sono comunque salvati: {names}.",
   "download.viewerNotOpened": "Flow non ha aperto il visualizzatore dei risultati.",
   "download.tierLocked":
     "Flow non permette a questo account di scaricare la qualità richiesta: la mostra disattivata o chiede di passare a un piano superiore.",

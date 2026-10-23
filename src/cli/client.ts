@@ -16,7 +16,10 @@ import type {
 } from "../core/schemas.js";
 
 export interface Credits {
+  /** Spent this month: what the Flow balance says when it is known, else the estimate. */
   monthTotal: number;
+  /** The estimates of this month's jobs alone. */
+  monthEstimate: number;
   maxCreditsPerJob: number;
   monthlyCreditLimit: number;
   remaining: number;
@@ -122,6 +125,7 @@ export class Client {
   listJobs = () => this.json<Job[]>("GET", "/jobs");
   getJob = (id: string) => this.json<Job>("GET", `/jobs/${encodeURIComponent(id)}`);
   cancelJob = (id: string) => this.json<Job>("DELETE", `/jobs/${encodeURIComponent(id)}`);
+  retryJob = (id: string) => this.json<Job>("POST", `/jobs/${encodeURIComponent(id)}/retry`);
   listProjects = () => this.json<ProjectInfo[]>("GET", "/projects", undefined, this.longTimeoutMs);
   deleteProject = (ref: string) =>
     this.json<ProjectInfo>(

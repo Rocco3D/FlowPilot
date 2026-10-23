@@ -49,6 +49,22 @@ export class JobQueue extends EventEmitter {
     return this.change(id, { status: "cancelled", finishedAt: new Date().toISOString() });
   }
 
+  /** Queues a failed job again as a new job with the same request; it spends credits like any other job. */
+  retry(id: string): Job {
+    const failed = this.store.get(id);
+    if (!failed) throw new FlowPilotError("job_not_found", "core.jobs.notFound", { id });
+    if (failed.status !== "failed") {
+      throw new FlowPilotError("job_not_retryable", "core.queue.notRetryable", {
+        id,
+        status: failed.status,
+      });
+    }
+    const job = this.store.create(failed.request, id);
+    this.emit("job", job);
+    this.schedule();
+    return job;
+  }
+
   waitFor(id: string): Promise<Job> {
     const current = this.store.get(id);
     if (!current) {
@@ -127,7 +143,7 @@ export class JobQueue extends EventEmitter {
       startedAt: new Date().toISOString(),
     });
     try {
-      const { results, credits, balance, modelUsed, modelReplaced } = await this.driver.run(
+      const run = await this.driver.run(
         job,
         (status) => {
           this.change(job.id, { status });
@@ -136,6 +152,7 @@ export class JobQueue extends EventEmitter {
           this.change(job.id, { credits: spent });
         },
       );
+      const { results, credits, balance, modelUsed, modelReplaced } = run;
       if (modelReplaced) {
         // Tell the user what changed, and let whoever set the configuration fix it once and for all.
         const updated = this.onModelReplaced?.(job, modelReplaced.from, modelReplaced.to) === true;
@@ -145,10 +162,15 @@ export class JobQueue extends EventEmitter {
         this.logger?.warn("configured model replaced", { id: job.id, ...modelReplaced });
         this.change(job.id, { note });
       }
+      if (run.note) {
+        const current = this.store.get(job.id)?.note;
+        this.change(job.id, { note: current ? `${current} ${run.note}` : run.note });
+      }
       this.change(job.id, {
         status: "done",
         results,
         credits,
+        ...(run.spent !== undefined ? { spent: run.spent } : {}),
         ...(modelUsed !== undefined ? { modelUsed } : {}),
         ...(balance !== undefined ? { balance } : {}),
         finishedAt: new Date().toISOString(),

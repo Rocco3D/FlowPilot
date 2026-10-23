@@ -133,6 +133,7 @@ without a terminal it needs `--yes`.
 - `--upscale 4k`: Download quality: `original`, `1080p` (2K for images) or `4k`. Left out, FlowPilot downloads the best quality your Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original. A quality asked for that the plan does not offer fails the job
 - `--max-credits 10`: Lower the per-job credit limit for this run (it can never raise it)
 - `--confirm`: Allow the job to exceed the per-job and monthly credit limits
+- `--rename-in-flow`: Rename each result in Flow to `<project>-<file>`, the name of its file without the extension. It writes to your project, so it is off unless you ask for it. A rename that fails leaves the file downloaded, and the job says which results were not renamed
 
 ## Models and credits
 
@@ -192,6 +193,8 @@ flowpilot credits
 
 The spending and the limits are counted by FlowPilot itself. The same command also shows your real Google Flow balance, read from Flow's account panel. While a job is running, it shows the last balance read instead of touching the page. After each generation, the job result includes the balance left (`balance`).
 
+FlowPilot checks the cost Flow shows before submitting, then reads the balance after the job. When it also knows the balance from before the job (the last one it read: after the previous job or from `flowpilot credits`), the difference is what the job really spent (`spent` in the job result). The monthly spending counts that figure when it is known and Flow's estimate otherwise; `flowpilot credits` also shows the estimates alone. The difference is all FlowPilot sees: credits you spend in Flow yourself, or with another installation, between the two readings are counted in it, and a balance that went up (new monthly credits, a top-up) leaves `spent` out.
+
 ## Jobs and the service
 
 One Flow session runs at a time. Jobs run one at a time in a queue.
@@ -225,6 +228,14 @@ flowpilot cancel <id>
 ```
 
 A job that is already running or downloading cannot be cancelled: the command fails with `job_not_cancellable`.
+
+Run a failed job again:
+
+```bash
+flowpilot retry <id>
+```
+
+The retry is a new job with the same request; `flowpilot job <id>` shows the failed one it retries. It spends the credits again, like a new job, within the same credit limits: the command does not ask, it says so. Only a failed job can be retried: any other fails with `job_not_retryable`.
 
 ### Media already in Flow
 

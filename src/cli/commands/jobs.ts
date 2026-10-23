@@ -10,7 +10,9 @@ export function formatJob(job: Job): string {
     t("cli.job.status", { value: job.status }),
     t("cli.job.created", { value: job.createdAt }),
   ];
+  if (job.retryOf) lines.push(t("cli.job.retryOf", { value: job.retryOf }));
   if (job.credits !== undefined) lines.push(t("cli.job.credits", { value: job.credits }));
+  if (job.spent !== undefined) lines.push(t("cli.job.spent", { value: job.spent }));
   if (job.note) lines.push(job.note);
   if (job.error) {
     lines.push(t("cli.job.error", { code: job.error.code, message: job.error.message }));
