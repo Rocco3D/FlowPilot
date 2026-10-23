@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- With `showBrowser` on, the automation window is a Chrome app window: the Flow page only, without tabs, address bar or side bar
+
 ## [0.1.5] - 2026-10-23
 
 ### Added

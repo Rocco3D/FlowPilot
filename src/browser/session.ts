@@ -75,8 +75,10 @@ export function automationArgs(profileDir: string, headed: boolean, url: string)
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
-    ...(headed ? [] : ["--window-position=-32000,-32000", "--window-size=1280,800"]),
-    url,
+    // Shown, the window is an app window: the page only, without tabs, address bar or side bar.
+    ...(headed
+      ? [`--app=${url}`]
+      : ["--window-position=-32000,-32000", "--window-size=1280,800", url]),
   ];
 }
 

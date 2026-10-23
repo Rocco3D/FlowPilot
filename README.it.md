@@ -253,20 +253,20 @@ flowpilot config get outputDir          # Mostra un'impostazione
 flowpilot config set outputDir ~/Video  # Cambia un'impostazione
 ```
 
-| Chiave               | Default               | Significato                                                                                                                    |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `outputDir`          | `Documents\FlowPilot` | Dove salvare i file generati                                                                                                   |
-| `defaultVideoModel`  | (auto)                | Modello per i job video senza `--model`                                                                                        |
-| `defaultImageModel`  | (auto)                | Modello per i job image senza `--model`                                                                                        |
-| `outputs`            | 1                     | Output per job quando non ne sono richiesti (1–4)                                                                              |
-| `maxCreditsPerJob`   | 20                    | Limite di crediti per job                                                                                                      |
-| `monthlyCreditLimit` | 1000                  | Budget mensile di crediti                                                                                                      |
-| `locale`             | (auto)                | Lingua: `en` o `it`; rilevamento automatico dal sistema                                                                        |
-| `port`               | 47820                 | Porta dell'API HTTP                                                                                                            |
-| `logLevel`           | info                  | Livello di log: debug, info, warn, error                                                                                       |
-| `acceptUploadRights` | true                  | Accetta automaticamente la finestra di dialogo dei diritti per i caricamenti                                                   |
-| `idleMinutes`        | 30                    | Minuti prima che il servizio si fermi automaticamente (0 = mai)                                                                |
-| `showBrowser`        | false                 | Mostra la finestra di automazione sulla metà sinistra dello schermo, per vedere FlowPilot lavorare (normalmente fuori schermo) |
+| Chiave               | Default               | Significato                                                                                                                                                                                   |
+| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outputDir`          | `Documents\FlowPilot` | Dove salvare i file generati                                                                                                                                                                  |
+| `defaultVideoModel`  | (auto)                | Modello per i job video senza `--model`                                                                                                                                                       |
+| `defaultImageModel`  | (auto)                | Modello per i job image senza `--model`                                                                                                                                                       |
+| `outputs`            | 1                     | Output per job quando non ne sono richiesti (1–4)                                                                                                                                             |
+| `maxCreditsPerJob`   | 20                    | Limite di crediti per job                                                                                                                                                                     |
+| `monthlyCreditLimit` | 1000                  | Budget mensile di crediti                                                                                                                                                                     |
+| `locale`             | (auto)                | Lingua: `en` o `it`; rilevamento automatico dal sistema                                                                                                                                       |
+| `port`               | 47820                 | Porta dell'API HTTP                                                                                                                                                                           |
+| `logLevel`           | info                  | Livello di log: debug, info, warn, error                                                                                                                                                      |
+| `acceptUploadRights` | true                  | Accetta automaticamente la finestra di dialogo dei diritti per i caricamenti                                                                                                                  |
+| `idleMinutes`        | 30                    | Minuti prima che il servizio si fermi automaticamente (0 = mai)                                                                                                                               |
+| `showBrowser`        | false                 | Mostra la finestra di automazione sulla metà sinistra dello schermo, per vedere FlowPilot lavorare: solo la pagina di Flow, senza schede né barra degli indirizzi (normalmente fuori schermo) |
 
 Senza `defaultVideoModel` o `defaultImageModel` viene usato il modello già selezionato in Flow.
 

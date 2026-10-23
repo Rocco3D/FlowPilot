@@ -251,20 +251,20 @@ flowpilot config get outputDir          # Show one setting
 flowpilot config set outputDir ~/Videos # Change a setting
 ```
 
-| Key                  | Default               | Meaning                                                                                                  |
-| -------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `outputDir`          | `Documents\FlowPilot` | Where to save generated files                                                                            |
-| `defaultVideoModel`  | (auto)                | Model for video jobs without `--model`                                                                   |
-| `defaultImageModel`  | (auto)                | Model for image jobs without `--model`                                                                   |
-| `outputs`            | 1                     | Outputs per job when none is requested (1–4)                                                             |
-| `maxCreditsPerJob`   | 20                    | Per-job credit limit                                                                                     |
-| `monthlyCreditLimit` | 1000                  | Monthly credit budget                                                                                    |
-| `locale`             | (auto)                | Language: `en` or `it`; auto-detect from system                                                          |
-| `port`               | 47820                 | HTTP API port                                                                                            |
-| `logLevel`           | info                  | Log level: debug, info, warn, error                                                                      |
-| `acceptUploadRights` | true                  | Auto-accept rights dialog for uploads                                                                    |
-| `idleMinutes`        | 30                    | Minutes before the service auto-stops (0 = never)                                                        |
-| `showBrowser`        | false                 | Show the automation window on the left half of the screen, to watch FlowPilot work (normally off-screen) |
+| Key                  | Default               | Meaning                                                                                                                                                   |
+| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outputDir`          | `Documents\FlowPilot` | Where to save generated files                                                                                                                             |
+| `defaultVideoModel`  | (auto)                | Model for video jobs without `--model`                                                                                                                    |
+| `defaultImageModel`  | (auto)                | Model for image jobs without `--model`                                                                                                                    |
+| `outputs`            | 1                     | Outputs per job when none is requested (1–4)                                                                                                              |
+| `maxCreditsPerJob`   | 20                    | Per-job credit limit                                                                                                                                      |
+| `monthlyCreditLimit` | 1000                  | Monthly credit budget                                                                                                                                     |
+| `locale`             | (auto)                | Language: `en` or `it`; auto-detect from system                                                                                                           |
+| `port`               | 47820                 | HTTP API port                                                                                                                                             |
+| `logLevel`           | info                  | Log level: debug, info, warn, error                                                                                                                       |
+| `acceptUploadRights` | true                  | Auto-accept rights dialog for uploads                                                                                                                     |
+| `idleMinutes`        | 30                    | Minutes before the service auto-stops (0 = never)                                                                                                         |
+| `showBrowser`        | false                 | Show the automation window on the left half of the screen, to watch FlowPilot work: the Flow page only, without tabs or address bar (normally off-screen) |
 
 With no `defaultVideoModel` or `defaultImageModel` the model already selected in Flow is used.
 
