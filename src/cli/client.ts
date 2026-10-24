@@ -4,8 +4,11 @@ import { loadConfig, type Config } from "../core/config.js";
 import { FlowPilotError } from "../core/errors.js";
 import { configDir } from "../core/paths.js";
 import type {
+  AddClipFields,
   CharacterList,
   CharacterRequest,
+  ContinueRequest,
+  ExtendFields,
   FlowBalance,
   Job,
   JobRequestInput,
@@ -15,6 +18,7 @@ import type {
   ProjectInfo,
   SelftestReport,
   SessionStatus,
+  VideoEditFields,
 } from "../core/schemas.js";
 
 export interface Credits {
@@ -22,9 +26,6 @@ export interface Credits {
   monthTotal: number;
   /** The estimates of this month's jobs alone. */
   monthEstimate: number;
-  maxCreditsPerJob: number;
-  monthlyCreditLimit: number;
-  remaining: number;
   /** Real Google Flow balance, when the service could read it. */
   flowBalance?: FlowBalance;
 }
@@ -145,6 +146,11 @@ export class Client {
     );
   downloadMedia = (req: Omit<MediaDownloadRequest, "type">) =>
     this.json<Job>("POST", "/media/download", req);
+  editVideo = (req: VideoEditFields) => this.json<Job>("POST", "/media/edit", req);
+  extendVideo = (req: ExtendFields) => this.json<Job>("POST", "/media/extend", req);
+  addClip = (req: AddClipFields) => this.json<Job>("POST", "/media/add-clip", req);
+  continueVideo = (req: Omit<ContinueRequest, "type" | "modelFromConfig">) =>
+    this.json<Job>("POST", "/media/continue", req);
   createCharacter = (req: Omit<CharacterRequest, "type">) =>
     this.json<Job>("POST", "/characters", req);
   listCharacters = (project?: string) =>

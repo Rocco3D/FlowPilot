@@ -10,10 +10,6 @@ export default {
     "The configured model {from} is no longer offered by Flow, so this job used {to}. The configuration has been updated.",
   "config.invalid": "Invalid configuration file {path}: {reason}",
   "config.unknownKey": "Unknown configuration key: {key}",
-  "credits.overJobLimit":
-    "This job costs {cost} credits, above the per-job limit of {limit}. Use --confirm to allow it.",
-  "credits.overMonthlyLimit":
-    "Monthly credit limit exceeded: {spent} spent, this job costs {cost}, limit is {limit}.",
   "update.available":
     "FlowPilot {latest} is available (installed: {installed}). Update with: git pull, npm install and npm run build in the FlowPilot folder, then run: flowpilot service stop",
 } as const;

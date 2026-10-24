@@ -12,10 +12,14 @@ import type { Logger } from "../core/logger.js";
 import type { JobStore } from "../core/jobs.js";
 import type { JobQueue } from "../core/queue.js";
 import {
+  AddClipFields,
   CharacterRequest,
+  ContinueRequest,
+  ExtendFields,
   JobRequest,
   MediaDownloadRequest,
   type UpdateInfo,
+  VideoEditFields,
 } from "../core/schemas.js";
 import { isAuthorized } from "./auth.js";
 
@@ -214,6 +218,44 @@ export function createHttpServer(deps: HttpDeps): http.Server {
       const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
       return send(res, 201, queue.enqueue({ ...body, type: "download", outDir }));
     }
+    if (is("POST", 2, "media") && b === "edit") {
+      const body = VideoEditFields.parse(await readJson(req));
+      const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
+      return send(res, 201, queue.enqueue({ ...body, type: "edit", outDir }));
+    }
+    if (is("POST", 2, "media") && b === "extend") {
+      const raw = (await readJson(req)) as { upscale?: unknown } | null;
+      // Flow exports a scene in one quality only.
+      if (raw?.upscale !== undefined) throw badRequest(t("server.http.extendNoUpscale"));
+      const body = ExtendFields.parse(raw);
+      const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
+      return send(res, 201, queue.enqueue({ ...body, type: "extend", outDir }));
+    }
+    if (is("POST", 2, "media") && b === "add-clip") {
+      const body = AddClipFields.parse(await readJson(req));
+      if ((body.media === undefined) === (body.file === undefined)) {
+        throw badRequest(t("server.http.addClipOneSource"));
+      }
+      const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
+      return send(res, 201, queue.enqueue({ ...body, type: "add-clip", outDir }));
+    }
+    if (is("POST", 2, "media") && b === "continue") {
+      const body = ContinueRequest.omit({ type: true, modelFromConfig: true }).parse(
+        await readJson(req),
+      );
+      const cfg = loadConfig(deps.configDir);
+      return send(
+        res,
+        201,
+        queue.enqueue({
+          ...body,
+          type: "continue",
+          model: body.model ?? cfg.defaultVideoModel,
+          modelFromConfig: body.model === undefined && cfg.defaultVideoModel !== undefined,
+          outDir: body.outDir ?? cfg.outputDir,
+        }),
+      );
+    }
     if (is("POST", 1, "characters")) {
       const body = CharacterRequest.omit({ type: true }).parse(await readJson(req));
       const sources = [body.description, body.image, body.fromMedia].filter(
@@ -243,16 +285,11 @@ export function createHttpServer(deps: HttpDeps): http.Server {
       return send(res, 200, { ...value, queued });
     }
     if (is("GET", 1, "credits")) {
-      const cfg = loadConfig(deps.configDir);
-      const total = monthTotal(undefined, deps.dataDir);
       // Reading Flow's balance can fail (Chrome closed, signed out); the local figures still answer.
       const flowBalance = await driver.balance?.().catch(() => undefined);
       return send(res, 200, {
-        monthTotal: total,
+        monthTotal: monthTotal(undefined, deps.dataDir),
         monthEstimate: monthEstimate(undefined, deps.dataDir),
-        maxCreditsPerJob: cfg.maxCreditsPerJob,
-        monthlyCreditLimit: cfg.monthlyCreditLimit,
-        remaining: cfg.monthlyCreditLimit - total,
         ...(flowBalance ? { flowBalance } : {}),
       });
     }

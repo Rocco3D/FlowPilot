@@ -171,6 +171,7 @@ export class JobQueue extends EventEmitter {
         results,
         credits,
         ...(run.spent !== undefined ? { spent: run.spent } : {}),
+        ...(run.sceneId !== undefined ? { sceneId: run.sceneId } : {}),
         ...(modelUsed !== undefined ? { modelUsed } : {}),
         ...(balance !== undefined ? { balance } : {}),
         finishedAt: new Date().toISOString(),

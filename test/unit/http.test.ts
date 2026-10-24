@@ -310,17 +310,14 @@ describe("credits and config", () => {
     expect(await (await call("GET", "/credits")).json()).toEqual({
       monthTotal: 0,
       monthEstimate: 0,
-      maxCreditsPerJob: 20,
-      monthlyCreditLimit: 1000,
-      remaining: 1000,
     });
   });
 
   it("gets and updates config", async () => {
-    const put = await call("PUT", "/config/maxCreditsPerJob", { value: "5" });
+    const put = await call("PUT", "/config/outputs", { value: "3" });
     expect(put.status).toBe(200);
-    expect(await put.json()).toMatchObject({ maxCreditsPerJob: 5 });
-    expect(await (await call("GET", "/config")).json()).toMatchObject({ maxCreditsPerJob: 5 });
+    expect(await put.json()).toMatchObject({ outputs: 3 });
+    expect(await (await call("GET", "/config")).json()).toMatchObject({ outputs: 3 });
     expect((await call("PUT", "/config/bogus", { value: "1" })).status).toBe(400);
     expect((await call("PUT", "/config/outputs", {})).status).toBe(400);
   });

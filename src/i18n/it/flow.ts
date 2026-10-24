@@ -67,6 +67,25 @@ export default {
   "download.timeout": "Flow non ha consegnato il download ({quality}) entro 3 minuti.",
   "download.originalInstead":
     "Flow non ha mai consegnato la qualità migliore di questi file, quindi sono stati scaricati come originali: {files}.",
+  "download.sceneTimeout": "Flow non ha consegnato la scena entro 5 minuti.",
+  "edit.notAVideo":
+    "Il media {id} non è un video: solo un video si può modificare, estendere o continuare.",
+  "edit.composerMissing": "Flow non ha mostrato il compositore di modifica del video.",
+  "edit.notSaved": "Flow non ha salvato la versione modificata come media del progetto.",
+  "edit.extendMenuMissing": "Flow non ha mostrato Extend nel menu Add clip del video.",
+  "edit.extendUnavailable": "Flow non può estendere questo video: {reason}",
+  "edit.extendNotStarted": "Flow non ha aperto la scena dell'estensione.",
+  "edit.notAtEnd": "Flow non ha portato il player sull'ultimo fotogramma del video.",
+  "edit.frameNotSaved": "Flow non ha salvato nel progetto l'ultimo fotogramma del video.",
+  "edit.failedAfterSubmit":
+    "{reason} La modifica è stata inviata e i crediti sono stati spesi; esiste in Flow: {url}. Scaricala con l'identificativo del media invece di modificare di nuovo il video.",
+  "edit.noSuchClip": "La scena ha {count} clip: non c'è la clip {n}.",
+  "edit.pickerNotOpened": 'Flow non ha aperto "Select media" dal "+" della clip.',
+  "edit.clipNotInPicker": '"Select media" non mostra il video {title}.',
+  "edit.clipNotAdded": "Flow non ha aggiunto la clip alla scena.",
+  "edit.noThumbnail":
+    'Flow non ha mostrato la miniatura del video, che lo distingue in "Select media".',
+  "edit.wrongClip": "Flow ha selezionato una clip diversa dalla {n}: non è stato aggiunto niente.",
   "character.notOpened": "Flow non ha aperto l'editor del personaggio.",
   "character.noImage": "Flow non ha dato un'immagine al nuovo personaggio.",
   "character.versionNotShown":

@@ -87,7 +87,7 @@ export class FakeDriver implements FlowDriver {
   async run(
     job: Job,
     onProgress?: (status: JobStatus) => void,
-  ): Promise<{ results: JobResult[]; credits: number }> {
+  ): Promise<{ results: JobResult[]; credits: number; sceneId?: string }> {
     onProgress?.("running");
     if (this.options.delayMs) {
       await new Promise((resolve) => setTimeout(resolve, this.options.delayMs));
@@ -102,6 +102,11 @@ export class FakeDriver implements FlowDriver {
     if (request.type === "character") {
       const path = `${request.outDir ?? "fake-out"}/fake-character-${request.name}-portrait.webp`;
       return { results: [{ path, type: "image" }], credits: 0 };
+    }
+    if (request.type === "add-clip") return { results: [], credits: 0, sceneId: `${job.id}-scene` };
+    if (request.type === "edit" || request.type === "extend" || request.type === "continue") {
+      const path = `${request.outDir ?? "fake-out"}/${job.id}-1.mp4`;
+      return { results: [{ path, type: "video", mediaId: `${job.id}-media-1` }], credits: 20 };
     }
     const { type, outputs } = request;
     const ext = type === "video" ? "mp4" : "png";

@@ -19,6 +19,8 @@ export interface FlowJobResult {
   balance?: number;
   /** Something the user should know about how the job ran, in words. */
   note?: string;
+  /** The scene the job made or changed. */
+  sceneId?: string;
   /** The model the job ran with, which can differ from the requested one. */
   modelUsed?: string;
   /** Set when a configured default model Flow no longer offers was swapped for its successor. */

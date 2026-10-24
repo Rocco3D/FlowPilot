@@ -45,17 +45,16 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse, raw: string
   const method = req.method ?? "";
   if (url === "/health") return reply(res, 200, { ok: true, version: "0.0.0-test" });
   if (url === "/models") return reply(res, 200, [{ name: "Nano Banana" }]);
-  if (url === "/credits") return reply(res, 200, { monthTotal: 0, remaining: 1000 });
+  if (url === "/credits") return reply(res, 200, { monthTotal: 0, monthEstimate: 0 });
   if (url === "/selftest" && method === "POST") return reply(res, 200, { ok: true, checks: [] });
   if (url === "/doctor" && method === "POST")
     return reply(res, 200, { chromeRunning: true, connected: true });
-  if (url === "/config" && method === "GET")
-    return reply(res, 200, { outputs: 2, maxCreditsPerJob: 20, locale: "it" });
+  if (url === "/config" && method === "GET") return reply(res, 200, { outputs: 2, locale: "it" });
   if (url.startsWith("/config/") && method === "PUT") {
     const key = decodeURIComponent(url.slice("/config/".length));
     const { value } = JSON.parse(raw) as { value: string };
     written = { key, value };
-    return reply(res, 200, { [key]: value, outputs: 2, maxCreditsPerJob: 20 });
+    return reply(res, 200, { [key]: value, outputs: 2 });
   }
   if (url === "/media?project=P" && method === "GET") {
     return reply(res, 200, { project: { id: "p1", name: "P" }, queued: true, media: [] });
@@ -212,7 +211,6 @@ describe("mcp server", () => {
     // defaultVideoModel is not set on the fake service, and "not set" has to be visible, not missing.
     expect(JSON.parse(text)).toEqual({
       outputs: 2,
-      maxCreditsPerJob: 20,
       locale: "it",
       defaultVideoModel: null,
       defaultImageModel: null,
@@ -229,7 +227,7 @@ describe("mcp server", () => {
     expect(written).toEqual({ key: "defaultImageModel", value: "Nano Banana 2" });
   });
 
-  it("refuses a credit limit, so an assistant cannot raise what it can spend", async () => {
+  it("refuses any setting but the writable ones", async () => {
     const { tools } = await mcp.listTools();
     const shape = tools.find((t) => t.name === "set_config")?.inputSchema as {
       properties?: { key?: { enum?: string[] } };
@@ -240,22 +238,10 @@ describe("mcp server", () => {
       "outputs",
       "locale",
     ]);
-    for (const key of ["maxCreditsPerJob", "monthlyCreditLimit", "port"]) {
+    for (const key of ["port", "idleMinutes"]) {
       const { isError } = await call("set_config", { key, value: "500" });
       expect(isError, `${key} should be refused`).toBe(true);
     }
     expect(written).toBeUndefined();
-  });
-
-  it("offers no way to exceed a credit limit from the generation tools", async () => {
-    const { tools } = await mcp.listTools();
-    for (const name of ["generate_video", "generate_image"]) {
-      const shape = tools.find((t) => t.name === name)?.inputSchema as {
-        properties?: Record<string, unknown>;
-      };
-      expect(Object.keys(shape.properties ?? {}), name).not.toContain("confirm");
-      expect(Object.keys(shape.properties ?? {}), name).not.toContain("maxCredits");
-      expect(Object.keys(shape.properties ?? {}), name).toContain("prompt");
-    }
   });
 });

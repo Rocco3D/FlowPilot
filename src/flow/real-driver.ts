@@ -4,20 +4,23 @@ import type { Page } from "playwright-core";
 import { BrowserSession } from "../browser/session.js";
 import { loadConfig } from "../core/config.js";
 import { FlowPilotError } from "../core/errors.js";
-import { annotateSpend, checkSpend, jobLimit, recordSpend } from "../core/credits.js";
+import { annotateSpend, recordSpend } from "../core/credits.js";
 import { createLogger } from "../core/logger.js";
-import type {
-  CharacterRequest,
-  FlowBalance,
-  Job,
-  JobResult,
+import {
+  type CharacterRequest,
+  type ContinueRequest,
+  type FlowBalance,
+  type Job,
+  type JobResult,
   JobRequest,
-  JobStatus,
-  MediaDownloadRequest,
-  MediaInfo,
-  ModelInfo,
-  SelftestReport,
-  SessionStatus,
+  type JobStatus,
+  type MediaDownloadRequest,
+  type MediaInfo,
+  type ModelInfo,
+  type SelftestReport,
+  type SessionStatus,
+  type VideoEditRequest,
+  type AddClipRequest,
 } from "../core/schemas.js";
 import { t } from "../i18n/index.js";
 import { readBalance } from "./balance.js";
@@ -36,7 +39,15 @@ import {
   showAllMedia,
 } from "./characters.js";
 import { clearComposer } from "./cleanup.js";
-import { downloadMedia, downloadResult, resultBaseName, writeSummary } from "./download.js";
+import {
+  downloadMedia,
+  downloadResult,
+  downloadScene,
+  leaveViewer,
+  mediaBaseName,
+  resultBaseName,
+  writeSummary,
+} from "./download.js";
 import type { FlowDriver, FlowJobResult } from "./driver.js";
 import { discoverModels } from "./models.js";
 import { listMedia } from "./media.js";
@@ -53,7 +64,7 @@ import { fillPrompt } from "./prompt.js";
 import { renameResult } from "./rename.js";
 import { assertFilesExist, attachReferences, planReferences } from "./references.js";
 import { type ResultItem, snapshotResults, waitForResults } from "./results.js";
-import { PROJECT_PATH_RE, selectors } from "./selectors.js";
+import { PROJECT_PATH_RE, SCENE_PATH_RE, projectUrl, selectors } from "./selectors.js";
 import { runSelftest } from "./selftest.js";
 import {
   applySettings,
@@ -62,8 +73,28 @@ import {
   sameModel as sameModelName,
 } from "./settings-apply.js";
 import { submitGeneration } from "./submit.js";
+import {
+  EDIT_CREDITS,
+  EXTEND_CREDITS,
+  editVideo,
+  extendVideo,
+  openVideo,
+  downloadFrame,
+  addClip,
+  openScene,
+  openSceneOrVideo,
+  saveLastFrame,
+  saveNewestVersion,
+  viewerThumbnail,
+} from "./video-edit.js";
 
 const MODEL_CACHE_MS = 60 * 60_000;
+
+/** Leaves the scene viewer for the project grid, if it is open. */
+async function leaveScene(page: Page, projectId: string): Promise<void> {
+  if (!SCENE_PATH_RE.test(new URL(page.url()).pathname)) return;
+  await page.goto(projectUrl(projectId), { waitUntil: "domcontentloaded" });
+}
 
 export class RealFlowDriver implements FlowDriver {
   private models: { at: number; list: ModelInfo[] } | undefined;
@@ -215,6 +246,11 @@ export class RealFlowDriver implements FlowDriver {
       const { request } = job;
       if (request.type === "download") return this.downloadMedia(request, onProgress);
       if (request.type === "character") return this.runCharacter(job, request, onProgress);
+      if (request.type === "edit" || request.type === "extend") {
+        return this.runVideoEdit(job, request, onProgress, onSpend);
+      }
+      if (request.type === "continue") return this.runContinue(job, request, onProgress, onSpend);
+      if (request.type === "add-clip") return this.runAddClip(job, request, onProgress);
       return this.runJob(job, request, onProgress, onSpend);
     });
   }
@@ -269,6 +305,25 @@ export class RealFlowDriver implements FlowDriver {
     const page = await this.session.page();
     const project = await this.openExistingProject(page, request.project);
     onProgress?.("downloading");
+    if (await openScene(page, project.id, request.mediaId)) {
+      // Flow exports a scene in one quality only.
+      if (request.upscale !== undefined && request.upscale !== "original") {
+        throw new FlowPilotError("upscale_unavailable", "flow.download.upscaleUnavailable", {
+          quality: request.upscale,
+          url: page.url(),
+        });
+      }
+      try {
+        const out = request.outDir ?? loadConfig().outputDir;
+        const file = await downloadScene(
+          page,
+          path.join(out, mediaBaseName(project.name, request.mediaId)),
+        );
+        return { results: [{ path: file, type: "video", mediaId: request.mediaId }], credits: 0 };
+      } finally {
+        await leaveScene(page, project.id).catch(() => undefined);
+      }
+    }
     const { original, ...file } = await downloadMedia(page, project, request.mediaId, {
       upscale: request.upscale,
       outDir: request.outDir ?? loadConfig().outputDir,
@@ -351,6 +406,178 @@ export class RealFlowDriver implements FlowDriver {
     }
   }
 
+  /**
+   * Edits a video, saved then as a media of its own, or extends it into a scene, and downloads the result. Flow shows
+   * no cost for either: the ledger gets the cost measured on the owner's plan, and the balance says what was really
+   * spent.
+   */
+  private async runVideoEdit(
+    job: Job,
+    request: VideoEditRequest,
+    onProgress?: (status: JobStatus) => void,
+    onSpend?: (credits: number) => void,
+  ): Promise<FlowJobResult> {
+    const config = loadConfig();
+    const edit = request.type === "edit";
+    const cost = edit ? EDIT_CREDITS : EXTEND_CREDITS;
+    const balanceBefore = this.lastBalance?.credits;
+    const page = await this.session.page();
+    const project = await this.openExistingProject(page, request.project);
+    // An extension goes after a video or after the last clip of a scene; an edit changes a video.
+    const inScene = edit ? false : (await openSceneOrVideo(page, project, request.mediaId)).scene;
+    if (edit) await openVideo(page, project, request.mediaId);
+    const model = edit ? "Omni 1.1 Flash" : "Veo 3.1 - Lite";
+    let submitted = false;
+    const spend = () => {
+      submitted = true;
+      recordSpend({ jobId: job.id, model, credits: cost, at: new Date().toISOString() });
+      onSpend?.(cost);
+    };
+    const outDir = request.outDir ?? config.outputDir;
+    const name = resultBaseName(job.id, 1);
+    try {
+      let result: JobResult | undefined;
+      let sceneId: string | undefined;
+      let original = false;
+      if (edit) {
+        await editVideo(page, request.prompt, spend);
+        const mediaId = await saveNewestVersion(page, request.mediaId, request.prompt);
+        onProgress?.("downloading");
+        const file = await downloadMedia(page, project, mediaId, {
+          upscale: request.upscale,
+          outDir,
+          name,
+        });
+        result = { path: file.path, type: "video", mediaId };
+        original = file.original === true;
+      } else {
+        sceneId = await extendVideo(page, request.prompt, spend);
+        // A scene growing clip by clip is downloaded only when asked; the extension of a video always is.
+        if (!inScene || request.download) {
+          onProgress?.("downloading");
+          const file = await downloadScene(page, path.join(outDir, name));
+          result = { path: file, type: "video", mediaId: sceneId };
+        }
+        // The balance cannot be read from the scene viewer.
+        await leaveScene(page, project.id);
+      }
+      return {
+        results: result ? [result] : [],
+        credits: cost,
+        modelUsed: model,
+        ...(sceneId ? { sceneId } : {}),
+        ...(await this.readSpend(page, job.id, balanceBefore)),
+        ...(original && result
+          ? { note: t("flow.download.originalInstead", { files: path.basename(result.path) }) }
+          : {}),
+      };
+    } catch (error) {
+      if (!submitted) throw error;
+      // Whatever Flow made stays in the project, where download_media finds it instead of a second spend.
+      throw new FlowPilotError(
+        error instanceof FlowPilotError ? error.code : "post_submit_failed",
+        "flow.edit.failedAfterSubmit",
+        { reason: error instanceof Error ? error.message : String(error), url: page.url() },
+      );
+    } finally {
+      await leaveViewer(page);
+      await leaveScene(page, project.id).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Adds a clip to a video, making a scene, or to a scene: a video of the project, found by its id, or a file uploaded
+   * now. It costs nothing; the scene is downloaded only when asked.
+   */
+  private async runAddClip(
+    job: Job,
+    request: AddClipRequest,
+    onProgress?: (status: JobStatus) => void,
+  ): Promise<FlowJobResult> {
+    if (request.file !== undefined && !fs.existsSync(request.file)) {
+      throw new FlowPilotError("input_file_not_found", "flow.refs.fileNotFound", {
+        path: request.file,
+      });
+    }
+    const config = loadConfig();
+    const page = await this.session.page();
+    const project = await this.openExistingProject(page, request.project);
+    try {
+      // "Select media" shows titles only: the video is told apart by the thumbnail its viewer shows.
+      let video: { title: string; thumbnail: string } | undefined;
+      if (request.media !== undefined) {
+        const title = await openVideo(page, project, request.media);
+        video = { title, thumbnail: await viewerThumbnail(page) };
+      }
+      const { scene } = await openSceneOrVideo(page, project, request.mediaId);
+      if (!scene && request.after !== undefined && request.after !== 1) {
+        throw new FlowPilotError("clip_not_found", "flow.edit.noSuchClip", {
+          n: request.after,
+          count: 1,
+        });
+      }
+      const sceneId = await addClip(
+        page,
+        {
+          ...(video ? { video } : {}),
+          ...(request.file !== undefined ? { file: request.file } : {}),
+          ...(request.after !== undefined ? { after: request.after } : {}),
+        },
+        {
+          acceptUploadRights: config.acceptUploadRights,
+          log: createLogger({ level: config.logLevel }),
+        },
+      );
+      const results: JobResult[] = [];
+      if (request.download) {
+        onProgress?.("downloading");
+        const file = await downloadScene(
+          page,
+          path.join(request.outDir ?? config.outputDir, resultBaseName(job.id, 1)),
+        );
+        results.push({ path: file, type: "video", mediaId: sceneId });
+      }
+      return { results, credits: 0, sceneId };
+    } finally {
+      await leaveViewer(page);
+      await leaveScene(page, project.id).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Continues a video: its last frame, saved in the project, becomes the start frame of a new video, generated as a
+   * job of its own with the cost Flow shows.
+   */
+  private async runContinue(
+    job: Job,
+    request: ContinueRequest,
+    onProgress?: (status: JobStatus) => void,
+    onSpend?: (credits: number) => void,
+  ): Promise<FlowJobResult> {
+    const config = loadConfig();
+    const page = await this.session.page();
+    const project = await this.openExistingProject(page, request.project);
+    const title = await openVideo(page, project, request.mediaId);
+    const frameId = await saveLastFrame(page, title);
+    // The frame is uploaded again as the start frame: its file stays next to the results.
+    const outDir = request.outDir ?? config.outputDir;
+    const frame = await downloadFrame(page, frameId, path.join(outDir, `${job.id}-frame`));
+    const video = JobRequest.parse({
+      type: "video",
+      prompt: request.prompt,
+      model: request.model,
+      ratio: request.ratio,
+      duration: request.duration,
+      resolution: request.resolution,
+      startFrame: frame,
+      project: project.id,
+      outDir: request.outDir,
+      upscale: request.upscale,
+      modelFromConfig: request.modelFromConfig,
+    });
+    return this.runJob(job, video, onProgress, onSpend);
+  }
+
   /** Reads the balance after a job, writes it in the ledger with what it says was spent, and returns both. */
   private async readSpend(
     page: Page,
@@ -394,11 +621,6 @@ export class RealFlowDriver implements FlowDriver {
     // Only the configured default may be swapped for its successor: a model asked for by name always fails.
     const { cost, model, modelReplaced } = await applySettings(page, request, {
       allowModelReplacement: request.modelFromConfig === true,
-    });
-    checkSpend(cost, {
-      maxCreditsPerJob: jobLimit(config.maxCreditsPerJob, request.maxCredits),
-      monthlyCreditLimit: config.monthlyCreditLimit,
-      ...(request.confirm ? { confirm: true } : {}),
     });
 
     await attachReferences(page, references, {

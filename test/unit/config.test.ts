@@ -33,8 +33,6 @@ describe("config", () => {
     expect(c.outputDir).toBe(defaultOutputDir());
     expect(c).toMatchObject({
       outputs: 1,
-      maxCreditsPerJob: 20,
-      monthlyCreditLimit: 1000,
       port: 47820,
       logLevel: "info",
     });

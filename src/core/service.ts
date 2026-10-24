@@ -55,7 +55,8 @@ export async function startService(options: ServiceOptions): Promise<RunningServ
   const logger = createLogger({ dir: path.join(dataDir, "logs"), level: config.logLevel });
   const queue = new JobQueue(driver, store, logger, (job, from, to) => {
     // Flow retired the configured model: fix the configuration once, so the next job does not report it again.
-    const key = job.request.type === "video" ? "defaultVideoModel" : "defaultImageModel";
+    // A continuation is a video job too.
+    const key = job.request.type === "image" ? "defaultImageModel" : "defaultVideoModel";
     try {
       // Someone else may have changed it while the job was running; their choice wins and is not overwritten.
       if (loadConfig(configDir)[key] !== from) return false;

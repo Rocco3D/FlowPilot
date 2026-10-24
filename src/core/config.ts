@@ -9,8 +9,6 @@ export const Config = z.object({
   defaultVideoModel: z.string().optional(),
   defaultImageModel: z.string().optional(),
   outputs: z.number().int().min(1).max(4).default(1),
-  maxCreditsPerJob: z.number().int().min(0).default(20),
-  monthlyCreditLimit: z.number().int().min(0).default(1000),
   locale: z.string().optional(),
   port: z.number().int().min(1024).max(65535).default(47820),
   logLevel: z.enum(["debug", "info", "warn", "error"]).default("info"),
@@ -24,13 +22,7 @@ export const Config = z.object({
 export type Config = z.infer<typeof Config>;
 
 // Fields whose raw string is parsed as a number; all others stay strings.
-const numericKeys = new Set<string>([
-  "outputs",
-  "maxCreditsPerJob",
-  "monthlyCreditLimit",
-  "port",
-  "idleMinutes",
-]);
+const numericKeys = new Set<string>(["outputs", "port", "idleMinutes"]);
 
 // Fields whose "true"/"false" string becomes a boolean.
 const booleanKeys = new Set<string>(["acceptUploadRights", "showBrowser"]);

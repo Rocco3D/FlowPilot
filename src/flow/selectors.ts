@@ -76,6 +76,26 @@ export const RAIL_THUMBNAIL_CSS = "flow-navigation-rail-thumbnail button";
 export const GRID_MEDIA_CSS = "flow-grid-tile-container:not(:has(flow-character-tile)) img";
 export const mediaUrl = (projectId: string, mediaId: string) =>
   `https://flow.google.com/project/${projectId}/edit/${mediaId}?hl=en`;
+/** A scene: Flow's extend makes one of the video and the new clip. */
+export const SCENE_PATH_RE = /\/scene\/([0-9a-f-]+)/i;
+/** Prompt box of the viewer's edit composer, for an edit and for an extension. */
+export const EDIT_PROMPT_LABEL = "Describe how to edit this video…";
+export const EXTEND_PROMPT_LABEL = "What happens next?";
+/** One version of the media open in the viewer, oldest first; Flow adds one for each edit. */
+export const HISTORY_STEP_CSS = ".history-step";
+/** Progress of an edit in the viewer, e.g. "47%". */
+export const EDIT_PROGRESS_CSS = ".loading-percentage";
+/** "Current time: 00:04:00 ... Total duration: 00:04:00" of the viewer's player. */
+export const PLAYER_CLOCK_RE = /Current time:\s*([\d:]+)[\s\S]*?Total duration:\s*([\d:]+)/;
+export const sceneUrl = (projectId: string, sceneId: string) =>
+  `https://flow.google.com/project/${projectId}/scene/${sceneId}?hl=en`;
+/** The clips of the timeline, in order, in the viewer of a video (one) or of a scene. */
+export const TIMELINE_CLIP_CSS = ".timeline-contents .clip";
+/** The "Select media" dialog that "Add clip" opens. */
+export const clipPicker = (page: Page) =>
+  page.locator("mat-dialog-container").filter({ hasText: /select media/i });
+/** A video of the "Select media" dialog; selected, its preview plays `flow-content.google/video/<thumbnail id>`. */
+export const clipPickerOptions = (page: Page) => clipPicker(page).locator('button[role="option"]');
 export const projectUrl = (projectId: string) =>
   `https://flow.google.com/project/${projectId}?hl=en`;
 export const CHARACTER_PATH_RE = /\/character\/([0-9a-f-]+)/i;
@@ -204,6 +224,32 @@ export const selectors = {
   downloadMediaButton: {
     describe: 'Viewer button "Download media"',
     locate: (page) => page.getByRole("button", { name: "Download media", exact: true }),
+  },
+  editSubmitButton: {
+    describe:
+      'Button "Start generation" of the viewer\'s edit composer (flow-edit-video-prompt-box)',
+    locate: (page) =>
+      page
+        .locator("flow-edit-video-prompt-box")
+        .getByRole("button", { name: "Start generation", exact: true }),
+  },
+  extendMenuItem: {
+    describe:
+      'Item "Extend (Veo 3.1 - Lite)" of the "Add clip" menu (flow-menu-item.extend-clip-option)',
+    locate: (page) => page.locator("flow-menu-item.extend-clip-option button"),
+  },
+  skipToEndButton: {
+    describe: 'Viewer player button "Skip to next clip" (parks a single clip on its last frame)',
+    locate: (page) => page.getByRole("button", { name: "Skip to next clip", exact: true }),
+  },
+  saveToProjectsMenuItem: {
+    describe: 'Item "Save to projects" of a version\'s "More options" menu',
+    locate: (page) =>
+      page.locator("[role=menuitem]:visible").filter({ hasText: /save to projects/i }),
+  },
+  downloadSceneButton: {
+    describe: 'Scene viewer button "Download scene"',
+    locate: (page) => page.getByRole("button", { name: "Download scene", exact: true }),
   },
   addIngredientsButton: {
     describe: 'Prompt area button with aria-label "Add ingredients to the prompt box"',

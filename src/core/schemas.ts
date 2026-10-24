@@ -26,9 +26,6 @@ export const JobRequest = z.object({
   newProject: z.union([z.literal(true), z.string().min(1)]).optional(),
   outDir: z.string().optional(),
   upscale: Upscale.optional(),
-  maxCredits: z.number().int().min(0).optional(),
-  /** Overrides the credit limits for this job. */
-  confirm: z.boolean().optional(),
   /** Renames each result in Flow to `<project>-<file>`, the name of its file without the extension. */
   renameInFlow: z.boolean().optional(),
   /**
@@ -87,8 +84,76 @@ export const CharacterRequest = z.object({
 });
 export type CharacterRequest = z.infer<typeof CharacterRequest>;
 
-/** What the queue runs: a generation, the download of a media already in Flow or a character. */
-export const QueueRequest = z.union([JobRequest, MediaDownloadRequest, CharacterRequest]);
+/**
+ * Changes a video already in Flow, by its id: `edit` changes it with Omni 1.1 Flash and saves the result as a new media
+ * of the project; `extend` adds a clip with Veo 3.1 Lite after a Veo video, making a scene of the two, or after the
+ * last clip of a scene. Flow shows no cost for either.
+ */
+export const VideoEditFields = z.object({
+  mediaId: z.string().min(1),
+  prompt: z.string().min(1),
+  project: z.string().optional(),
+  outDir: z.string().optional(),
+  upscale: Upscale.optional(),
+});
+export type VideoEditFields = z.infer<typeof VideoEditFields>;
+/** Flow exports a scene in one quality only, so an extension has no `upscale`. */
+export const ExtendFields = VideoEditFields.omit({ upscale: true }).extend({
+  /** Downloads the scene at the end; an extension of a single video always downloads it. */
+  download: z.boolean().optional(),
+});
+export type ExtendFields = z.infer<typeof ExtendFields>;
+export const VideoEditRequest = z.union([
+  VideoEditFields.extend({ type: z.literal("edit") }),
+  ExtendFields.extend({ type: z.literal("extend") }),
+]);
+export type VideoEditRequest = z.infer<typeof VideoEditRequest>;
+
+/**
+ * Continues a video already in Flow: its last frame, saved with Flow's "Save frame", becomes the start frame of a new
+ * video, generated like any other, with the cost Flow shows.
+ */
+export const ContinueRequest = JobRequest.pick({
+  prompt: true,
+  model: true,
+  ratio: true,
+  duration: true,
+  resolution: true,
+  project: true,
+  outDir: true,
+  upscale: true,
+  modelFromConfig: true,
+}).extend({ type: z.literal("continue"), mediaId: z.string().min(1) });
+export type ContinueRequest = z.infer<typeof ContinueRequest>;
+
+/**
+ * Adds a clip to a video already in Flow, making a scene of the two, or to a scene, after clip `after` (from 1; left
+ * out, the last): a video of the project (`media`, by its id) or a file uploaded now. It costs nothing.
+ */
+export const AddClipFields = z.object({
+  /** The video or the scene the clip goes in. */
+  mediaId: z.string().min(1),
+  media: z.string().min(1).optional(),
+  file: z.string().min(1).optional(),
+  after: z.number().int().min(1).optional(),
+  project: z.string().optional(),
+  outDir: z.string().optional(),
+  /** Downloads the scene at the end. */
+  download: z.boolean().optional(),
+});
+export type AddClipFields = z.infer<typeof AddClipFields>;
+export const AddClipRequest = AddClipFields.extend({ type: z.literal("add-clip") });
+export type AddClipRequest = z.infer<typeof AddClipRequest>;
+
+/** What the queue runs: a generation, the download of a media already in Flow, a character or a video change. */
+export const QueueRequest = z.union([
+  JobRequest,
+  MediaDownloadRequest,
+  CharacterRequest,
+  VideoEditRequest,
+  ContinueRequest,
+  AddClipRequest,
+]);
 export type QueueRequest = z.infer<typeof QueueRequest>;
 
 export const JobStatus = z.enum([
@@ -140,6 +205,8 @@ export const Job = z.object({
   note: z.string().optional(),
   /** The id of the failed job this one retries. */
   retryOf: z.string().optional(),
+  /** The scene the job made or changed: an extension or a clip added. */
+  sceneId: z.string().optional(),
   error: JobError.optional(),
 });
 export type Job = z.infer<typeof Job>;

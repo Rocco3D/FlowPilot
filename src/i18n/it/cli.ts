@@ -49,12 +49,9 @@ export default {
   "deleteProject.done": 'Progetto "{name}" (id {id}) eliminato.',
   "deleteProject.confirmRequired":
     "Senza un terminale in cui chiedere, per eliminare un progetto serve --yes.",
-  "credits.description": "Mostra l'uso e i limiti dei crediti",
+  "credits.description": "Mostra i crediti spesi e il saldo Google Flow",
   "credits.month": "Speso questo mese: {value}",
   "credits.monthEstimate": "Stimato da Flow questo mese: {value}",
-  "credits.remaining": "Rimanente questo mese: {value}",
-  "credits.perJob": "Limite per job: {value}",
-  "credits.monthly": "Limite mensile: {value}",
   "credits.flowBalance": "Saldo Google Flow: {value} crediti (letto alle {time})",
   "video.description": "Genera un video",
   "image.description": "Genera un'immagine",
@@ -89,6 +86,37 @@ export default {
     "Battuta di prova (al massimo 120 caratteri) di una voce personalizzata fatta da --voice",
   "character.voiceStyleOption":
     "Stile di interpretazione di una voce personalizzata fatta da --voice",
+  "videoEdit.idArgument": "Id del video in Flow, dall'elenco dei media o dai risultati di un job",
+  "videoEdit.projectOption": "Progetto Flow del video; se omesso, il progetto più recente",
+  "edit.description":
+    "Modifica con Omni 1.1 Flash un video già in Flow e scarica la nuova versione",
+  "extend.description": "Estendi con una clip di 8 s un video Veo già in Flow e scarica la scena",
+  "continue.description":
+    "Continua un video già in Flow: il suo ultimo fotogramma apre un video nuovo",
+  "cost.ask": "Costa {cost} crediti. Procedo? [s/N] ",
+  "cost.askRange":
+    "Costa da {min} a {max} crediti, secondo il modello, la risoluzione e la durata scelti in Flow. Procedo? [s/N] ",
+  "cost.askUnknown":
+    "Adesso non riesco a leggere i costi di Flow (un job sta usando Flow). Procedo? [s/N] ",
+  "cost.yesOption": "Accetta il costo senza chiedere (obbligatorio senza terminale)",
+  "cost.confirmRequired":
+    "Questo job spende crediti: senza un terminale in cui chiedere, serve --yes.",
+  "cost.cancelled": "Niente inviato, nessun credito speso.",
+  "edit.ask":
+    "Flow non mostra un costo prima di una modifica: la sua tabella dice 40 crediti, e su Google AI Pro la modifica di una clip di 4 s è costata 20. Procedo? [s/N] ",
+  "extend.ask":
+    "Flow non mostra un costo prima di un'estensione: la sua tabella dice 10 crediti con Veo 3.1 Lite, come misurato su Google AI Pro. Procedo? [s/N] ",
+  "extend.downloadOption":
+    "Scarica la scena alla fine (l'estensione di un video singolo si scarica sempre)",
+  "addClip.description":
+    "Aggiungi una clip a un video, creando una scena, o a una scena: un video del progetto o un file",
+  "addClip.idArgument": "Id del video o della scena in cui va la clip",
+  "addClip.mediaOption": "Id del video del progetto da aggiungere",
+  "addClip.fileOption": "File video da caricare e aggiungere",
+  "addClip.afterOption":
+    "Aggiungi la clip dopo questa clip della scena (da 1); se omesso, in fondo",
+  "addClip.downloadOption": "Scarica la scena alla fine",
+  "addClip.oneSource": "Indica esattamente uno fra --media e --file",
   "characters.description": "Elenca i personaggi di un progetto Flow",
   "characters.projectOption": "Nome del progetto Flow; se non indicato, il più recente",
   "characters.empty": "Il progetto {project} non ha personaggi.",
@@ -101,15 +129,13 @@ export default {
   "generate.outOption": "Cartella di output",
   "generate.upscaleOption":
     "Qualità del download: original, 1080p (2K per le immagini) o 4k; se non indicata, la migliore che il tuo piano offre",
-  "generate.maxCreditsOption":
-    "Rifiuta di eseguire se il job costa più crediti di questo (può solo abbassare il limite configurato)",
-  "generate.confirmOption": "Consenti al job di superare i limiti di crediti",
   "generate.renameInFlowOption": "Rinomina ogni risultato in Flow come <progetto>-<file>",
   "generate.waitOption": "Attendi il completamento del job",
   "generate.noWaitOption": "Stampa il job id e ritorna immediatamente",
   "generate.promptExactlyOne": "Fornisci esattamente uno tra --prompt e --prompt-file",
   "generate.promptFileUnreadable": "Non riesco a leggere il file del prompt {path}: {reason}",
   "generate.status": "Stato: {status}",
+  "generate.scene": "Scena: {id}",
   "generate.queued": "Job messo in coda: {id}",
   "generate.failed": "Il job {id} non è stato completato: {message}",
   "jobs.description": "Elenca i job",

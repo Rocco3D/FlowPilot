@@ -8,6 +8,8 @@ export default {
   "http.valueRequired": 'Request body must be {"value": string}',
   "http.projectAndNewProject": "Use only one of project and newProject",
   "http.confirmRequired": 'Deleting cannot be undone: send {"confirm": true}',
+  "http.extendNoUpscale": "An extension has no upscale: Flow exports the scene in one quality only",
+  "http.addClipOneSource": "Use exactly one of media and file",
   "http.characterOneSource": "Use only one of description, image and fromMedia",
   "http.characterNewProject":
     "newProject only goes with a new character (description, image or fromMedia)",

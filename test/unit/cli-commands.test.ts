@@ -54,15 +54,20 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse, raw: string
     body: raw ? JSON.parse(raw) : undefined,
   });
   if (url === "/health") return reply(res, 200, { ok: true, version: "0.0.0-test" });
-  if (url === "/models") return reply(res, 200, []);
-  if (url === "/credits") {
-    return reply(res, 200, {
-      monthTotal: 5,
-      maxCreditsPerJob: 20,
-      monthlyCreditLimit: 1000,
-      remaining: 995,
-    });
+  if (url === "/models") {
+    return reply(res, 200, [
+      {
+        name: "v",
+        kind: "video",
+        ratios: [],
+        durations: [8],
+        credits: { "720p-8s": 20 },
+        audio: true,
+      },
+      { name: "i", kind: "image", ratios: [], durations: [], credits: 0, audio: false },
+    ]);
   }
+  if (url === "/credits") return reply(res, 200, { monthTotal: 5, monthEstimate: 7 });
   if (url === "/config" && method === "GET") return reply(res, 200, { port: 47820, outputs: 1 });
   if (url === "/config/outputs" && method === "PUT")
     return reply(res, 200, { port: 47820, outputs: 3 });
@@ -187,7 +192,7 @@ describe("cli generation", () => {
   });
 
   it("video waits until done and prints the result paths", async () => {
-    const code = await cli("video", "--prompt", "hi", "--duration", "8");
+    const code = await cli("video", "--prompt", "hi", "--duration", "8", "--yes");
     expect(code).toBe(0);
     expect(seen.find((s) => s.method === "POST")?.body).toMatchObject({
       type: "video",
@@ -197,30 +202,28 @@ describe("cli generation", () => {
     expect(out.at(-1)).toBe("/out/a.mp4");
   });
 
-  it("--confirm and --max-credits reach the job request, and confirm stays absent otherwise", async () => {
-    await cli("video", "--prompt", "hi", "--confirm", "--max-credits", "50", "--no-wait");
-    expect(seen.find((s) => s.method === "POST")?.body).toMatchObject({
-      confirm: true,
-      maxCredits: 50,
-    });
-    seen.length = 0;
-    await cli("image", "--prompt", "hi", "--no-wait");
-    expect(seen.find((s) => s.method === "POST")?.body).not.toHaveProperty("confirm");
+  it("a video that spends credits needs --yes without a terminal; an image at 0 credits does not", async () => {
+    expect(await cli("video", "--prompt", "hi", "--no-wait")).toBe(1);
+    expect(err.join("\n")).toContain("--yes");
+    expect(seen.some((s) => s.method === "POST")).toBe(false);
+    expect(await cli("video", "--prompt", "hi", "--no-wait", "--yes")).toBe(0);
+    expect(await cli("image", "--prompt", "hi", "--no-wait")).toBe(0);
+    expect(seen.filter((s) => s.method === "POST")).toHaveLength(2);
   });
 
   it("a failed job exits with 1 and reports the error on stderr", async () => {
     finalStatus = "failed";
-    const code = await cli("video", "--prompt", "hi");
+    const code = await cli("video", "--prompt", "hi", "--yes");
     expect(code).toBe(1);
     expect(err.join("\n")).toContain("Flow said no");
   });
 
   it("--json prints the raw job and errors as JSON", async () => {
-    expect(await cli("video", "--prompt", "hi", "--json")).toBe(0);
+    expect(await cli("video", "--prompt", "hi", "--json", "--yes")).toBe(0);
     expect(JSON.parse(out.join("\n"))).toMatchObject({ id: "j1", status: "done" });
     finalStatus = "failed";
     jobPolls = 0;
-    expect(await cli("video", "--prompt", "hi", "--json")).toBe(1);
+    expect(await cli("video", "--prompt", "hi", "--json", "--yes")).toBe(1);
     expect(JSON.parse(err.join("\n"))).toEqual({
       error: { code: "flow_error", message: expect.stringContaining("Flow said no") },
     });
@@ -245,7 +248,7 @@ describe("cli jobs, credits and config", () => {
 
   it("prints credits", async () => {
     expect(await cli("credits")).toBe(0);
-    expect(out.join("\n")).toContain("995");
+    expect(out.join("\n")).toContain("Spent this month: 5");
   });
 
   it("gets and sets configuration", async () => {

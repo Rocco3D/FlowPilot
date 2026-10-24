@@ -6,6 +6,7 @@ import { FlowPilotError } from "../../core/errors.js";
 import type { Job, JobRequestInput, JobType } from "../../core/schemas.js";
 import { t } from "../../i18n/index.js";
 import { connect, show, type Ctx, type JsonOpt } from "../context.js";
+import { acceptCost, generationCost, type CostRange } from "../cost.js";
 
 interface GenerateOpts extends JsonOpt {
   prompt?: string;
@@ -24,26 +25,25 @@ interface GenerateOpts extends JsonOpt {
   newProject?: true | string;
   out?: string;
   upscale?: "original" | "1080p" | "4k";
-  maxCredits?: number;
-  confirm?: boolean;
+  yes?: boolean;
   renameInFlow?: boolean;
   wait: boolean;
 }
 
 const TERMINAL = new Set(["done", "failed", "cancelled", "interrupted"]);
 
-function number(value: string): number {
+export function number(value: string): number {
   const n = Number(value);
   if (!Number.isFinite(n))
     throw new FlowPilotError("invalid_number", "cli.error.invalidNumber", { value });
   return n;
 }
 
-function absolute(p: string | undefined): string | undefined {
+export function absolute(p: string | undefined): string | undefined {
   return p === undefined ? undefined : path.resolve(p);
 }
 
-function readPrompt(opts: GenerateOpts): string {
+export function readPrompt(opts: Pick<GenerateOpts, "prompt" | "promptFile">): string {
   if ((opts.prompt === undefined) === (opts.promptFile === undefined)) {
     throw new FlowPilotError("invalid_prompt", "cli.generate.promptExactlyOne");
   }
@@ -77,8 +77,6 @@ function buildRequest(type: JobType, opts: GenerateOpts): JobRequestInput {
     newProject: opts.newProject,
     outDir: absolute(opts.out),
     upscale: opts.upscale,
-    maxCredits: opts.maxCredits,
-    confirm: opts.confirm,
     renameInFlow: opts.renameInFlow,
   };
 }
@@ -162,8 +160,7 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
     .option("--new-project [name]", t("cli.generate.newProjectOption"))
     .option("--out <dir>", t("cli.generate.outOption"))
     .option("--upscale <resolution>", t("cli.generate.upscaleOption"))
-    .option("--max-credits <n>", t("cli.generate.maxCreditsOption"), number)
-    .option("--confirm", t("cli.generate.confirmOption"))
+    .option("--yes", t("cli.cost.yesOption"))
     .option("--rename-in-flow", t("cli.generate.renameInFlowOption"))
     .addOption(new Option("--wait", t("cli.generate.waitOption")).default(true))
     .option("--no-wait", t("cli.generate.noWaitOption"))
@@ -173,6 +170,7 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
       const client = await connect(command);
       const newProject = await askProject(client, opts);
       if (newProject !== undefined) request.newProject = newProject;
+      if (!(await acceptCost(await generationCost(client, request), opts.yes))) return;
       const job = await client.createJob(request);
       if (!opts.wait) {
         show(opts, job, () => t("cli.generate.queued", { id: job.id }));
@@ -197,7 +195,11 @@ export async function finishJob(
     });
   }
   show(opts, job, () =>
-    [...(job.note ? [job.note] : []), ...job.results.map((r) => r.path)].join("\n"),
+    [
+      ...(job.note ? [job.note] : []),
+      ...(job.sceneId ? [t("cli.generate.scene", { id: job.sceneId })] : []),
+      ...job.results.map((r) => r.path),
+    ].join("\n"),
   );
 }
 
@@ -208,21 +210,49 @@ export function registerGenerate(program: Command, ctx: Ctx): void {
     .command("retry")
     .description(t("cli.retry.description"))
     .argument("<id>", t("cli.job.idArgument"))
+    .option("--yes", t("cli.cost.yesOption"))
     .addOption(new Option("--wait", t("cli.generate.waitOption")).default(true))
     .option("--no-wait", t("cli.generate.noWaitOption"))
     .option("--json", t("cli.jsonOption"))
-    .action(async (id: string, opts: JsonOpt & { wait: boolean }, command: Command) => {
-      const client = await connect(command);
-      const job = await client.retryJob(id);
-      // No question asked: the retry spends credits like a new job, and the user is told so.
-      if (!opts.json) {
-        const key = job.request.type === "download" ? "cli.retry.queued" : "cli.retry.spends";
-        console.log(t(key, { id: job.id, of: id }));
-      }
-      if (!opts.wait) {
-        if (opts.json) show(opts, job, () => "");
-        return;
-      }
-      await finishJob(client, job, opts, ctx);
-    });
+    .action(
+      async (id: string, opts: JsonOpt & { wait: boolean; yes?: boolean }, command: Command) => {
+        const client = await connect(command);
+        const [cost, text] = await retryCost(client, id);
+        if (!(await acceptCost(cost, opts.yes, text))) return;
+        const job = await client.retryJob(id);
+        if (!opts.json) {
+          const key = job.request.type === "download" ? "cli.retry.queued" : "cli.retry.spends";
+          console.log(t(key, { id: job.id, of: id }));
+        }
+        if (!opts.wait) {
+          if (opts.json) show(opts, job, () => "");
+          return;
+        }
+        await finishJob(client, job, opts, ctx);
+      },
+    );
+}
+
+/**
+ * What the retry of a failed job will cost: Flow's estimate recorded by the failed job when it got that far, else the
+ * cost from the models; a download, a character or a clip added costs nothing, an edit or an extension has its own question.
+ */
+async function retryCost(
+  client: Awaited<ReturnType<typeof connect>>,
+  id: string,
+): Promise<[CostRange | undefined, string?]> {
+  const { request, credits } = await client.getJob(id);
+  if (request.type === "download" || request.type === "character" || request.type === "add-clip") {
+    return [{ min: 0, max: 0 }];
+  }
+  if (request.type === "edit" || request.type === "extend") {
+    return [undefined, t(`cli.${request.type}.ask`)];
+  }
+  if (credits !== undefined) return [{ min: credits, max: credits }];
+  return [
+    await generationCost(
+      client,
+      request.type === "continue" ? { ...request, type: "video", outputs: 1 } : request,
+    ),
+  ];
 }

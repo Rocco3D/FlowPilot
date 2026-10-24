@@ -23,7 +23,9 @@ const COSTS =
   "(Veo 3.1 Lite 10, Fast 20, Quality 100, Omni 1.1 Flash 4-15 depending on resolution and duration). " +
   "Images with Nano Banana models cost 0 credits on the owner's plan.";
 const CONFIRM =
-  "Always confirm with the user before generating a video, because it spends credits.";
+  "Before any job that spends credits, tell the user what it costs (list_models gives the cost per model, " +
+  "resolution and duration, times the outputs) and call the tool only after a clear yes. FlowPilot has no credit " +
+  "limit of its own: the Google Flow balance is the only cap.";
 const PROJECT =
   "Before the first generation of a conversation, ask the user whether to continue an existing Flow project " +
   "(list_projects) or start a new one, then pass `project` (a name or id) or `newProject` (true, or the name to " +
@@ -37,14 +39,7 @@ const WAIT =
   "result file paths; if the job is still running it returns { still_running: true, id, status } with no error, " +
   "because the job is still going: call get_job in a minute, or pass wait=false to only get the job id back.";
 
-// `confirm` is left out for the same reason the credit limits are not in WRITABLE_KEYS: exceeding a limit needs the
-// user, and a tool argument is something the assistant sets on its own.
-const common = JobRequest.omit({
-  type: true,
-  maxCredits: true,
-  confirm: true,
-  modelFromConfig: true,
-}).shape;
+const common = JobRequest.omit({ type: true, modelFromConfig: true }).shape;
 // `outputs` loses the schema default on purpose: the SDK fills defaults in before we see the arguments, and a filled
 // in 1 would hide the configured `outputs` from the service.
 const generateShape = {
@@ -53,11 +48,7 @@ const generateShape = {
   wait: z.boolean().default(true),
 };
 
-/**
- * The only settings an assistant may write. The credit limits are deliberately absent: `set_config` is a tool call an
- * assistant makes on its own, and a tool that can raise `maxCreditsPerJob` or `monthlyCreditLimit` is a way to spend
- * without asking. `port` and the API token are not there either.
- */
+/** The only settings an assistant may write: `port` and the API token are not there. */
 const WRITABLE_KEYS = ["defaultVideoModel", "defaultImageModel", "outputs", "locale"] as const;
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -194,8 +185,9 @@ export function createMcpServer(
 
   tool(
     "download_media",
-    "Download an image or video already in a Google Flow project, by its id from list_media or from the error of a " +
-      "failed job. It generates nothing: use it instead of generating the same media again. On Google AI Pro the " +
+    "Download an image, a video or a scene already in a Google Flow project, by its id from list_media, from a " +
+      "job (`sceneId` for a scene) or from the error of a failed job. A scene comes as one video, in the only " +
+      "quality Flow exports it in. It generates nothing: use it instead of generating the same media again. On Google AI Pro the " +
       "download costs no credits, upscale included (measured October 2026); other plans have not been checked. " +
       '`upscale` is "original", "1080p" (2K for images) or "4k"; left out, the best the plan of the user offers: ' +
       "4K, else the 1080p/2K upscale, else the original. The file is saved " +
@@ -208,6 +200,80 @@ export function createMcpServer(
       wait: z.boolean().default(true),
     },
     async ({ wait, ...req }) => finish(await client.downloadMedia(req), wait),
+  );
+
+  // Flow exports a scene in one quality only: an extension has no upscale to choose.
+  const extendShape = {
+    mediaId: z.string(),
+    prompt: z.string(),
+    project: z.string().optional(),
+    outDir: z.string().optional(),
+    wait: z.boolean().default(true),
+  };
+  const NO_QUOTE =
+    "Flow shows no cost before it starts: always tell the user the cost given here and call it only after a " +
+    "clear yes.";
+  tool(
+    "edit_video",
+    "Change a video already in a Google Flow project with Omni 1.1 Flash, by its id from list_media or from a " +
+      "job's results; `prompt` says what to change. The edited version is saved in the project as a media of its " +
+      "own, whose id is in the job's results, and downloaded. Flow's credit table says an edit costs 40 credits; on " +
+      `the owner's plan (Google AI Pro) an edit of a 4 s clip cost 20 (measured October 2026). ${NO_QUOTE} ${WAIT}`,
+    { ...extendShape, upscale: Upscale.optional() },
+    async ({ wait, ...req }) => finish(await client.editVideo(req), wait),
+  );
+  tool(
+    "extend_video",
+    "Extend a video or a scene already in a Google Flow project with a new 8 s clip made by Veo 3.1 Lite, by its " +
+      "id; `prompt` says what happens next. Flow extends only clips made with Veo, and fails with " +
+      "extend_unavailable for the others: use continue_video for those. A video becomes a scene of the video and the " +
+      "new clip, downloaded as one video; a scene gets the clip at its end, so call it again on the job's `sceneId` " +
+      "to keep extending, and pass download: true only for the last one (download_media downloads a scene by id at " +
+      "any time). On the owner's plan (Google AI Pro) an extension cost 10 credits (measured October 2026). " +
+      `${NO_QUOTE} ${WAIT}`,
+    { ...extendShape, download: z.boolean().optional() },
+    async ({ wait, ...req }) => finish(await client.extendVideo(req), wait),
+  );
+  tool(
+    "add_clip",
+    "Add a clip to a video already in a Google Flow project, making a scene of the two, or to a scene (`mediaId`): " +
+      "exactly one of `media` (the id of a video of the project) or `file` (a video file path, uploaded to the " +
+      "project). `after` (from 1) puts the clip after that clip of the scene; left out, at the end. It costs no " +
+      "credits. The job's `sceneId` is the scene: call it again to keep adding, and pass download: true only when " +
+      `the user wants the scene as a file (download_media downloads a scene by id at any time). ${WAIT}`,
+    {
+      mediaId: z.string(),
+      media: z.string().optional(),
+      file: z.string().optional(),
+      after: z.number().int().min(1).optional(),
+      project: z.string().optional(),
+      outDir: z.string().optional(),
+      download: z.boolean().optional(),
+      wait: z.boolean().default(true),
+    },
+    async ({ wait, ...req }) => finish(await client.addClip(req), wait),
+  );
+  tool(
+    "continue_video",
+    "Continue a video already in a Google Flow project, by its id: its last frame is saved in the project " +
+      '("Saved frame from <title>") and becomes the start frame of a new video generated from `prompt`, with any ' +
+      "video model. It works for every video. It costs what a video with that model costs, shown by Flow before " +
+      `the submit. ${CONFIRM} ${WAIT}`,
+    {
+      mediaId: z.string(),
+      ...JobRequest.pick({
+        prompt: true,
+        model: true,
+        ratio: true,
+        duration: true,
+        resolution: true,
+        project: true,
+        outDir: true,
+        upscale: true,
+      }).shape,
+      wait: z.boolean().default(true),
+    },
+    async ({ wait, ...req }) => finish(await client.continueVideo(req), wait),
   );
 
   const characterShape = {
@@ -275,8 +341,8 @@ export function createMcpServer(
   tool(
     "retry_job",
     "Retry a failed FlowPilot job by id: it queues a new job with the same request, whose `retryOf` is the id of " +
-      "the failed one. Only a failed job can be retried. It spends the credits again, like a new job, within the " +
-      `same credit limits. ${CONFIRM} ${WAIT}`,
+      "the failed one. Only a failed job can be retried. It spends the credits again, like a new job. " +
+      `${CONFIRM} ${WAIT}`,
     { id: z.string(), wait: z.boolean().default(true) },
     async ({ id, wait }) => finish(await client.retryJob(id), wait),
   );
@@ -287,8 +353,8 @@ export function createMcpServer(
   );
   toolNoArgs(
     "get_credits",
-    "Show the Google Flow credits spent this month through FlowPilot, the remaining credits and the " +
-      "configured limits. `monthTotal` counts what the Flow balance says each job spent when it is known, else " +
+    "Show the Google Flow credits spent this month through FlowPilot and the balance of the account. " +
+      "`monthTotal` counts what the Flow balance says each job spent when it is known, else " +
       "Flow's estimate; `monthEstimate` counts the estimates alone. `flowBalance.credits` is the real balance of " +
       "the Google Flow account, read from Flow.",
     () => client.credits(),
@@ -302,7 +368,7 @@ export function createMcpServer(
   );
   toolNoArgs(
     "get_config",
-    "Show the FlowPilot configuration: default models, outputs per job, credit limits, language and where " +
+    "Show the FlowPilot configuration: default models, outputs per job, language and where " +
       "results are saved. A default model or a language that is not set is null.",
     async () => {
       const config = await client.getConfig();
@@ -318,8 +384,7 @@ export function createMcpServer(
   );
   tool(
     "set_config",
-    `Change one FlowPilot setting. Only ${WRITABLE_KEYS.join(", ")} can be changed: the credit limits are not ` +
-      "writable from a tool call, because spending more needs the user, not the assistant. The default models and " +
+    `Change one FlowPilot setting. Only ${WRITABLE_KEYS.join(", ")} can be changed. The default models and ` +
       "outputs take effect on the next job; locale takes effect the next time the service starts.",
     { key: z.enum(WRITABLE_KEYS), value: z.string() },
     async ({ key, value }) => {

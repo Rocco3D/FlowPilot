@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { FlowPilotError } from "./errors.js";
 import { dataDir } from "./paths.js";
 
 export interface LedgerEntry {
@@ -13,14 +12,6 @@ export interface LedgerEntry {
   balance?: number;
   /** Credits actually spent: the balance before the job minus `balance`. */
   spent?: number;
-}
-
-export interface SpendLimits {
-  maxCreditsPerJob: number;
-  monthlyCreditLimit: number;
-  confirm?: boolean;
-  date?: Date;
-  dir?: string;
 }
 
 function ledgerFile(dir: string): string {
@@ -79,33 +70,4 @@ export function monthTotal(date: Date = new Date(), dir?: string): number {
 /** The estimates of this month's jobs alone, to compare with `monthTotal`. */
 export function monthEstimate(date: Date = new Date(), dir?: string): number {
   return monthEntries(date, dir).reduce((sum, e) => sum + e.credits, 0);
-}
-
-/**
- * A per-job limit can only lower the configured one. Raising it past what the user configured needs
- * `confirm`, so a limit typed on the command line is never a way around the limit in `config.json`.
- */
-export function jobLimit(configured: number, requested?: number): number {
-  return requested === undefined ? configured : Math.min(requested, configured);
-}
-
-export function checkSpend(
-  cost: number,
-  { maxCreditsPerJob, monthlyCreditLimit, confirm = false, date, dir }: SpendLimits,
-): { monthTotal: number; remaining: number } {
-  if (cost > maxCreditsPerJob && !confirm) {
-    throw new FlowPilotError("credits_over_job_limit", "core.credits.overJobLimit", {
-      cost,
-      limit: maxCreditsPerJob,
-    });
-  }
-  const spent = monthTotal(date, dir);
-  if (spent + cost > monthlyCreditLimit && !confirm) {
-    throw new FlowPilotError("credits_over_monthly_limit", "core.credits.overMonthlyLimit", {
-      spent,
-      cost,
-      limit: monthlyCreditLimit,
-    });
-  }
-  return { monthTotal: spent, remaining: monthlyCreditLimit - spent - cost };
 }

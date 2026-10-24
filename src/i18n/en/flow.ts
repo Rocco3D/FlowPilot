@@ -63,6 +63,25 @@ export default {
   "download.timeout": "Flow did not deliver the download ({quality}) within 3 minutes.",
   "download.originalInstead":
     "Flow never delivered the best quality of these files, so they were downloaded as originals: {files}.",
+  "download.sceneTimeout": "Flow did not deliver the scene within 5 minutes.",
+  "edit.notAVideo":
+    "The media {id} is not a video: only a video can be edited, extended or continued.",
+  "edit.composerMissing": "Flow did not show the edit composer of the video.",
+  "edit.notSaved": "Flow did not save the edited version as a media of the project.",
+  "edit.extendMenuMissing": "Flow did not show Extend in the Add clip menu of the video.",
+  "edit.extendUnavailable": "Flow cannot extend this video: {reason}",
+  "edit.extendNotStarted": "Flow did not open the scene of the extension.",
+  "edit.notAtEnd": "Flow did not move the player to the last frame of the video.",
+  "edit.frameNotSaved": "Flow did not save the last frame of the video in the project.",
+  "edit.failedAfterSubmit":
+    "{reason} The change was submitted and credits were spent; it exists in Flow: {url}. Download it by media id instead of changing the video again.",
+  "edit.noSuchClip": "The scene has {count} clips: there is no clip {n}.",
+  "edit.pickerNotOpened": `Flow did not open "Select media" from the clip's "+".`,
+  "edit.clipNotInPicker": '"Select media" does not show the video {title}.',
+  "edit.clipNotAdded": "Flow did not add the clip to the scene.",
+  "edit.noThumbnail":
+    'Flow did not show the thumbnail of the video, which tells it apart in "Select media".',
+  "edit.wrongClip": "Flow selected another clip than clip {n}: nothing was added.",
   "character.notOpened": "Flow did not open the character editor.",
   "character.noImage": "Flow did not give the new character an image.",
   "character.versionNotShown": "Flow did not show the new version of the character's image.",

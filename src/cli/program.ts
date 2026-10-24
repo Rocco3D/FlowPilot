@@ -9,6 +9,7 @@ import { registerInfo } from "./commands/info.js";
 import { registerJobs } from "./commands/jobs.js";
 import { registerLogin } from "./commands/login.js";
 import { registerService } from "./commands/service.js";
+import { registerVideoEdit } from "./commands/video-edit.js";
 import { startMcpServer } from "../server/mcp.js";
 import { newClient, show, type Ctx, type JsonOpt } from "./context.js";
 import { stopEverything } from "./service-control.js";
@@ -26,6 +27,7 @@ export function buildProgram(ctx: Ctx = { pollMs: 2000 }): Command {
   registerInfo(program);
   registerGenerate(program, ctx);
   registerCharacters(program, ctx);
+  registerVideoEdit(program, ctx);
   registerJobs(program);
   registerConfig(program);
   registerService(program, ctx);

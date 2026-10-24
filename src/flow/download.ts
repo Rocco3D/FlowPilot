@@ -196,7 +196,8 @@ export async function downloadMedia(
   page: Page,
   project: { id: string; name: string },
   mediaId: string,
-  options: { upscale: Upscale | undefined; outDir: string },
+  /** `name` is the file name without the extension; left out, `<project>-media-<id>`. */
+  options: { upscale: Upscale | undefined; outDir: string; name?: string },
 ): Promise<{ path: string; type: JobType; original?: boolean }> {
   await page.goto(mediaUrl(project.id, mediaId), { waitUntil: "domcontentloaded" });
   try {
@@ -207,15 +208,35 @@ export async function downloadMedia(
       });
     }
     fs.mkdirSync(options.outDir, { recursive: true });
-    const basePath = path.join(options.outDir, mediaBaseName(project.name, mediaId));
+    const basePath = path.join(
+      options.outDir,
+      options.name ?? mediaBaseName(project.name, mediaId),
+    );
     return await saveFromViewer(page, basePath, options.upscale);
   } finally {
     await leaveViewer(page);
   }
 }
 
+/**
+ * Downloads the scene open in the scene viewer as one video, from its "Download scene" button: Flow joins the clips
+ * first, then hands the file over.
+ */
+export async function downloadScene(page: Page, basePath: string): Promise<string> {
+  fs.mkdirSync(path.dirname(basePath), { recursive: true });
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 300000 }).catch(() => {
+      throw new FlowPilotError("download_timeout", "flow.download.sceneTimeout");
+    }),
+    clickRobust(selectors.downloadSceneButton.locate(page).first()),
+  ]);
+  const file = basePath + (path.extname(download.suggestedFilename()) || ".mp4");
+  await download.saveAs(file);
+  return assertSaved(file);
+}
+
 /** Whether the viewer shows its "Download media" button. */
-const viewerShown = (page: Page) =>
+export const viewerShown = (page: Page) =>
   selectors.downloadMediaButton
     .locate(page)
     .first()
