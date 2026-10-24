@@ -118,6 +118,46 @@ The project is named by its exact name or its id: a partial name never matches, 
 name FlowPilot refuses and shows their ids. In a terminal it asks for confirmation, naming the project and its id;
 without a terminal it needs `--yes`.
 
+### Characters
+
+Flow keeps characters in each project, to use in your images and videos: a portrait, optionally a body, a voice and
+_Character info_ (how the character acts, which Flow's agent uses to write scenes). Create one from a description, an
+image file, or an image already in the project, by its title:
+
+```bash
+flowpilot character "Nino" --description "An old boatman with a grey moustache, a striped shirt and a straw hat"
+flowpilot character "Cat" --image cat.jpg
+flowpilot character "Reader" --from-media "Character reading book by lighth…"
+```
+
+The same command without `--description`, `--image` or `--from-media` changes the character with that exact name. The
+other options work in both cases:
+
+- `--change "give him a red scarf"`: Change the current portrait; the result becomes the portrait
+- `--body "full body, standing in a rowing boat"`: Generate the body, or change it when there is one
+- `--info "Grumpy but kind, hums old songs"`: _Character info_
+- `--voice Puck`: A voice from Flow's list (30 voices) or a custom voice of the project
+- `--voice-line "Hop on, the river is calm today."` and `--voice-style "Slow and husky"`: Make a custom voice from `--voice`, saved in the project as `Puck custom`
+- `--model "Nano Banana Pro"`: Image model of the generations
+
+The job downloads the portrait and the body as Flow gives them (JPEG or WebP), named
+`<project>-character-<name>-portrait` and `-body`, saves the character and checks that the project lists it. A
+generated portrait or body is always 16:9; a file or a project image keeps its shape. A new character goes in a project
+like a generation (`--project`, `--new-project`, or the question in a terminal); a change looks for the character in
+`--project`, else in the most recent project.
+
+On Google AI Pro characters cost 0 credits (measured October 2026). Flow shows no cost for them, so the credit limits
+cannot stop them before they run: the job records what the balance says it spent.
+
+List the characters of a project:
+
+```bash
+flowpilot characters --project "My project"
+```
+
+Use a character in a generation with `--character "Nino"`; add `--character-project "Other project"` to take it from
+another project.
+
 ### Advanced options
 
 - `--ratio 16:9`: Aspect ratio (image and video; default is model-dependent)
@@ -126,11 +166,12 @@ without a terminal it needs `--yes`.
 - `--outputs 2`: Generate multiple outputs (1–4)
 - `--start-frame path.jpg`: Starting frame for video continuation
 - `--ingredient path.jpg`: Reference image for style
-- `--character "Character Name"`: Reference character
+- `--character "Character Name"`: Reference character, by its exact name
+- `--character-project "Other project"`: The project the characters are taken from (default: the project of the job)
 - `--no-wait`: Submit the job and exit immediately (by default, the CLI waits for the job to finish)
 - `--json`: Output JSON instead of human-readable text
 - `--out ~/Downloads`: Save results to a custom folder (default: configured output folder)
-- `--upscale 4k`: Download quality: `original`, `1080p` (2K for images) or `4k`. Left out, FlowPilot downloads the best quality your Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original. A quality asked for that the plan does not offer fails the job
+- `--upscale 4k`: Download quality: `original`, `1080p` (2K for images) or `4k`. Left out, FlowPilot downloads the best quality your Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original; when Flow never delivers that best quality, FlowPilot downloads the original after 3 minutes and says so. A quality asked for that the plan does not offer fails the job
 - `--max-credits 10`: Lower the per-job credit limit for this run (it can never raise it)
 - `--confirm`: Allow the job to exceed the per-job and monthly credit limits
 - `--rename-in-flow`: Rename each result in Flow to `<project>-<file>`, the name of its file without the extension. It writes to your project, so it is off unless you ask for it. A rename that fails leaves the file downloaded, and the job says which results were not renamed
@@ -345,8 +386,8 @@ Tabs open in that window are lost. This is expected, not a failure.
 ### Things that do not work
 
 [docs/known-issues.md](docs/known-issues.md) lists the limits worth knowing: one job at a time, media already in
-Flow reachable only from the HTTP API and the MCP server, download quality, the project grid shown newest first, no
-automatic retry, Flow driven in English, and the idle shutdown.
+Flow reachable only from the HTTP API and the MCP server, download quality, characters, the project grid shown newest
+first, no automatic retry, Flow driven in English, and the idle shutdown.
 
 ### Logs
 
@@ -360,7 +401,7 @@ Logs are organized by day. A JSON summary is written next to every job result.
 
 ## Uploads and Google's rights confirmation
 
-When a job uses reference files (start/end frame, ingredients), Flow asks you to confirm that you have the rights to each uploaded file and that you comply with Google's Prohibited Use Policy. FlowPilot clicks "I agree" automatically by default, so that queued jobs can run unattended. By using reference files you make that declaration yourself.
+When a job uses reference files (start/end frame, ingredients) or creates a character from a file, Flow asks you to confirm that you have the rights to each uploaded file and that you comply with Google's Prohibited Use Policy. FlowPilot clicks "I agree" automatically by default, so that queued jobs can run unattended. By using reference files you make that declaration yourself.
 
 To turn this off, run `flowpilot config set acceptUploadRights false`. Jobs with uploads then stop with an explanation.
 

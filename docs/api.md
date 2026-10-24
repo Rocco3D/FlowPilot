@@ -227,11 +227,12 @@ Provide a JSON object with the following fields (from `JobRequest`):
 - `startFrame` (string, optional): Path to a starting frame image
 - `endFrame` (string, optional): Path to an ending frame image
 - `ingredients` (array of strings, optional): Reference images or media
-- `characters` (array of strings, optional): Reference characters
+- `characters` (array of strings, optional): Reference characters, by their exact name (see `GET /characters`)
+- `characterProject` (string, optional): The project the `characters` are taken from, by its exact name; left out, the project of the job. A project Flow does not offer in the picker fails the job with `project_not_found`
 - `project` (string, optional): Name or id of an existing project, as listed by `GET /projects`; a name that matches no project exactly is looked for as part of a project name. With neither `project` nor `newProject`, the job runs in the most recent project, or in a new one when the account has none
 - `newProject` (`true` or string, optional): Runs the job in a new project: `true` keeps the name Flow gives it (the date and time), a string names it. Not together with `project`: the request fails with HTTP 400. If Flow does not save the name, the job fails with `project_not_renamed`
 - `outDir` (string, optional): Output directory path. Defaults to the configured output folder.
-- `upscale` (string, optional): Download quality: "original", "1080p" (the 2K upscale for images) or "4k". Left out, the best quality the user's Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original. A quality asked for is the only one tried: if Flow does not offer it, shows it disabled, or offers it only after a plan upgrade, the job fails with `download_tier_locked` or `upscale_unavailable` instead of downloading another quality
+- `upscale` (string, optional): Download quality: "original", "1080p" (the 2K upscale for images) or "4k". Left out, the best quality the user's Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original; when Flow never delivers that best quality within 3 minutes, the original is downloaded instead and `note` names the file. A quality asked for is the only one tried: if Flow does not offer it, shows it disabled, or offers it only after a plan upgrade, the job fails with `download_tier_locked` or `upscale_unavailable`, and if Flow does not deliver it within 3 minutes, with `download_timeout`, instead of downloading another quality
 - `maxCredits` (integer, optional): Per-job credit limit for this job; it can only lower `maxCreditsPerJob`, never raise it (raise it with `confirm`)
 - `confirm` (boolean, optional): `true` lets this job exceed both the per-job and monthly credit limits, whatever `maxCredits` says
 - `renameInFlow` (boolean, optional): `true` renames each result in Flow to `<project>-<file>`, the name of its file without the extension, from the result's _Rename_ menu item. It writes to the user's project, so it is off unless asked for. A rename that fails does not fail the job: the file is downloaded, and `note` names the results Flow did not rename
@@ -560,7 +561,9 @@ The queued job. Follow it with `GET /jobs/:id`: when it is `done`, `results` hol
 }
 ```
 
-A media id that Flow does not show in the project fails the job with `media_not_found`.
+A media id that Flow does not show in the project fails the job with `media_not_found`. Without `upscale`, when Flow never
+delivers the best quality within 3 minutes, the original is downloaded instead and `note` says so: Flow offers a 2K
+upscale for the images saved from a character's history that it never delivers.
 
 **PowerShell Example:**
 
@@ -589,6 +592,97 @@ curl -X POST http://127.0.0.1:47820/media/download \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{ "mediaId": "38ad2cc9-bd6e-459a-8a39-1bd35d4d887b", "project": "My project" }'
+```
+
+### POST /characters
+
+Queues a character job: it creates a Flow character, or changes an existing one, then downloads its images and saves
+it. A character belongs to a project: a portrait, optionally a body, a voice and "Character info" (how the character
+acts, which Flow's agent uses to write scenes). On Google AI Pro characters cost no credits (measured October 2026).
+Flow shows no cost for them, so the credit limits cannot stop them before they run: the job records `credits: 0` and
+what the balance says it spent (`spent`).
+
+**Request Body:**
+
+- `name` (string, required): The name of the new character, or the exact name of the character to change.
+- `description` (string, optional): Creates the character with a portrait generated from this description.
+- `image` (string, optional): Creates the character with this file as the portrait, as it is.
+- `fromMedia` (string, optional): Creates the character with the image of the project whose title is exactly this
+  (the title `GET /media` gives) as the portrait, as it is. Flow shows only titles in its picker: a title two images
+  share fails with `media_ambiguous` (download the image and use `image`), a title no image has with `media_not_found`.
+- `model` (string, optional): Image model of the generations ("Nano Banana Pro", "Nano Banana 2.1", "Nano Banana 2 Lite"); left out, the one Flow has selected.
+- `change` (string, optional): A change to the current portrait; the result becomes the portrait.
+- `body` (string, optional): Generates the body from this description, or changes the body when there is one.
+- `info` (string, optional): "Character info".
+- `voice` (string, optional): A voice of Flow's list ("Achernar", "Puck", ...: 30 voices) or a custom voice of the project, by name. A voice already set is replaced. A name Flow does not offer fails with `voice_not_found`.
+- `voiceLine` (string, optional, at most 120 characters) and `voiceStyle` (string, optional): a sample line and a performance style. Either makes a custom voice from `voice`, saved in the project as "`<voice>` custom", and gives it to the character.
+- `project` (string, optional): Name or id of the project. For a new character, as in `POST /jobs`; for a change, the project of the character, left out the most recent one.
+- `newProject` (`true` or string, optional): Creates the character in a new project, as in `POST /jobs`. Only with a new character.
+- `outDir` (string, optional): Output directory path. Defaults to the configured output folder.
+
+At most one of `description`, `image` and `fromMedia`: with one, the request creates a character; with none, it
+changes the character named, and needs at least one of `change`, `body`, `info` and `voice`. `voiceLine` and
+`voiceStyle` need `voice`. A request that breaks these rules fails with HTTP 400.
+
+What to know about the result:
+
+- A generated portrait or body is always 16:9 (1376x768); a file or a project image keeps its shape.
+- `results` holds the portrait and, when there is one, the body, as Flow gives them (JPEG or WebP), saved as
+  `<project>-character-<name>-portrait` and `<project>-character-<name>-body`.
+- The job saves the character and checks that the project lists it by its name; otherwise it fails with
+  `character_not_saved`. A change to a character not in the project fails with `character_not_found`, and a name two
+  characters share with `character_ambiguous`.
+- A job that fails after creating the character leaves it in the project.
+
+**Response (201):** the queued job, as for `POST /jobs`.
+
+**PowerShell Example:**
+
+```powershell
+$token = Get-Content "$env:APPDATA\FlowPilot\token"
+$body = @{
+    name = "Nino"
+    description = "An old boatman with a grey moustache, a striped shirt and a straw hat"
+    voice = "Algenib"
+    project = "My project"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://127.0.0.1:47820/characters" `
+  -Headers @{ "Authorization" = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+**curl Example:**
+
+```bash
+TOKEN=$(cat ~/.config/flowpilot/token)
+curl -X POST http://127.0.0.1:47820/characters \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Nino", "change": "give him a red scarf", "project": "My project" }'
+```
+
+### GET /characters
+
+Lists the characters of a Flow project, by name. It spends no credits.
+
+**Query parameters:**
+
+- `project` (string, optional): Project name or id. Left out, the most recent project.
+
+Like `GET /media`, it drives the Flow page, so it waits for a running job and says so with `queued`.
+
+**Response:**
+
+```json
+{
+  "project": { "id": "d87b3a09-9f88-4b29-9332-caa34c380434", "name": "My project" },
+  "queued": false,
+  "characters": [{ "name": "Nino" }, { "name": "Marta" }]
+}
 ```
 
 ### GET /credits
@@ -672,12 +766,13 @@ Gracefully shuts down the API server.
 
 ## Job Object
 
-The `Job` object represents a generation task, or the download of a media already in Flow (`POST /media/download`).
+The `Job` object represents a generation task, the download of a media already in Flow (`POST /media/download`) or a
+character (`POST /characters`).
 
 **Fields:**
 
 - `id` (string): Unique job identifier, built from the creation time (e.g., "20261002-143000000-a1b2").
-- `request` (object): The request that created this job. For a download, the body of `POST /media/download` with `type` set to "download" and `outDir` filled in. For a generation, the `JobRequest`, with what it left out filled in from the configuration (`model`, `outputs`, `outDir`), plus one field the service sets itself:
+- `request` (object): The request that created this job. For a download, the body of `POST /media/download` with `type` set to "download" and `outDir` filled in. For a character, the body of `POST /characters` with `type` set to "character" and `outDir` filled in. For a generation, the `JobRequest`, with what it left out filled in from the configuration (`model`, `outputs`, `outDir`), plus one field the service sets itself:
   - `modelFromConfig` (boolean): `true` when `model` came from `defaultVideoModel` or `defaultImageModel`, the only case in which a model Flow no longer offers may be replaced by its successor. A value sent by the client is ignored.
 - `status` (string): Current status (see below).
 - `createdAt` (string): ISO 8601 timestamp when the job was created.
@@ -688,7 +783,7 @@ The `Job` object represents a generation task, or the download of a media alread
 - `balance` (integer, optional): Google Flow credits left on the account after the job, read from Flow. Missing when Flow could not be read.
 - `results` (array): List of downloaded files (empty until the job completes), each with `path`, `type` and, when known, `mediaId`. A file counts only when it is on disk and not empty; otherwise the job fails with `download_failed`.
 - `modelUsed` (string, optional): The model the job really ran with. It differs from `request.model` when a configured default model Flow no longer offers was replaced by its successor, so a client can read what ran without parsing the note.
-- `note` (string, optional): Something worth telling the user about how the job ran, in words. Present when a configured default model Flow no longer offers was replaced by its successor, so the client can show why the job used a different model, and when Flow did not rename some results asked for with `renameInFlow`.
+- `note` (string, optional): Something worth telling the user about how the job ran, in words. Present when a configured default model Flow no longer offers was replaced by its successor, so the client can show why the job used a different model, when Flow did not rename some results asked for with `renameInFlow`, and when Flow never delivered the best quality of some files, which were downloaded as originals.
 - `retryOf` (string, optional): The id of the failed job this job retries (`POST /jobs/:id/retry`).
 - `error` (object, optional): Error details if the job failed.
   - `code` (string): Error code (e.g., "credits_over_job_limit", "agent_mode_on").

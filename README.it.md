@@ -118,6 +118,46 @@ Il progetto si indica con il nome esatto o con l'id: un nome parziale non corris
 stesso nome FlowPilot si rifiuta e mostra i loro id. In un terminale chiede conferma, con il nome e l'id del progetto;
 senza terminale serve `--yes`.
 
+### Personaggi
+
+Flow conserva i personaggi in ogni progetto, da usare nelle tue immagini e nei tuoi video: un ritratto, se vuoi un
+corpo, una voce e _Character info_ (come si comporta il personaggio, che l'agente di Flow usa per scrivere le scene).
+Se ne crea uno da una descrizione, da un file immagine o da un'immagine già nel progetto, con il suo titolo:
+
+```bash
+flowpilot character "Nino" --description "An old boatman with a grey moustache, a striped shirt and a straw hat"
+flowpilot character "Gatto" --image gatto.jpg
+flowpilot character "Lettore" --from-media "Character reading book by lighth…"
+```
+
+Lo stesso comando senza `--description`, `--image` o `--from-media` modifica il personaggio con quel nome esatto. Le
+altre opzioni valgono in entrambi i casi:
+
+- `--change "give him a red scarf"`: Modifica il ritratto attuale; il risultato diventa il ritratto
+- `--body "full body, standing in a rowing boat"`: Genera il corpo, o lo modifica se c'è già
+- `--info "Grumpy but kind, hums old songs"`: _Character info_
+- `--voice Puck`: Una voce dell'elenco di Flow (30 voci) o una voce personalizzata del progetto
+- `--voice-line "Hop on, the river is calm today."` e `--voice-style "Slow and husky"`: Crea una voce personalizzata da `--voice`, salvata nel progetto come `Puck custom`
+- `--model "Nano Banana Pro"`: Modello d'immagine delle generazioni
+
+Il job scarica ritratto e corpo così come li dà Flow (JPEG o WebP), con il nome
+`<progetto>-character-<nome>-portrait` e `-body`, salva il personaggio e controlla che il progetto lo elenchi. Un
+ritratto o un corpo generato è sempre 16:9; un file o un'immagine del progetto mantiene la sua forma. Un personaggio
+nuovo va in un progetto come una generazione (`--project`, `--new-project`, o la domanda nel terminale); una modifica
+cerca il personaggio in `--project`, altrimenti nel progetto più recente.
+
+Su Google AI Pro i personaggi costano 0 crediti (misurato a ottobre 2026). Flow non mostra un costo per loro, quindi i
+limiti dei crediti non possono fermarli prima che partano: il job registra quanto dice di aver speso il saldo.
+
+Elenca i personaggi di un progetto:
+
+```bash
+flowpilot characters --project "Il mio progetto"
+```
+
+Usa un personaggio in una generazione con `--character "Nino"`; aggiungi `--character-project "Altro progetto"` per
+prenderlo da un altro progetto.
+
 ### Opzioni avanzate
 
 - `--ratio 16:9`: Proporzioni (immagini e video; il default dipende dal modello)
@@ -126,11 +166,12 @@ senza terminale serve `--yes`.
 - `--outputs 2`: Genera più output (1–4)
 - `--start-frame path.jpg`: Frame iniziale per il continuo del video
 - `--ingredient path.jpg`: Immagine di riferimento per lo stile
-- `--character "Nome Personaggio"`: Personaggio di riferimento
+- `--character "Nome Personaggio"`: Personaggio di riferimento, con il suo nome esatto
+- `--character-project "Altro progetto"`: Il progetto da cui prendere i personaggi (default: il progetto del job)
 - `--no-wait`: Invia il job e esci subito (per default, la CLI attende che il job finisca)
 - `--json`: Restituisci JSON invece di testo leggibile
 - `--out ~/Downloads`: Salva i risultati in una cartella personalizzata (default: cartella output configurata)
-- `--upscale 4k`: Qualità del download: `original`, `1080p` (2K per le immagini) o `4k`. Se non indicata, FlowPilot scarica la qualità migliore che il tuo piano Flow offre: 4K se il piano la include, altrimenti l'upscale 1080p/2K, altrimenti l'originale. Una qualità chiesta che il piano non offre fa fallire il job
+- `--upscale 4k`: Qualità del download: `original`, `1080p` (2K per le immagini) o `4k`. Se non indicata, FlowPilot scarica la qualità migliore che il tuo piano Flow offre: 4K se il piano la include, altrimenti l'upscale 1080p/2K, altrimenti l'originale; se Flow non consegna mai quella qualità, FlowPilot scarica l'originale dopo 3 minuti e lo dice. Una qualità chiesta che il piano non offre fa fallire il job
 - `--max-credits 10`: Abbassa il limite di crediti per job di questa esecuzione (non può mai aumentarlo)
 - `--confirm`: Consenti al job di superare i limiti per job e mensile
 - `--rename-in-flow`: Rinomina ogni risultato in Flow come `<progetto>-<file>`, il nome del suo file senza estensione. Scrive nel tuo progetto, quindi è spenta se non la chiedi. Una rinomina che non riesce lascia il file scaricato, e il job dice quali risultati non sono stati rinominati
@@ -347,8 +388,8 @@ Le schede aperte in quella finestra si perdono. È il comportamento previsto, no
 ### Cosa non funziona
 
 [docs/known-issues.md](docs/known-issues.md) elenca i limiti da conoscere: un job alla volta, media già in Flow
-raggiungibili solo dall'API HTTP e dal server MCP, qualità del download, la griglia del progetto ordinata dal più
-recente, nessun retry automatico, Flow pilotato in inglese e la chiusura per inattività.
+raggiungibili solo dall'API HTTP e dal server MCP, qualità del download, personaggi, la griglia del progetto ordinata
+dal più recente, nessun retry automatico, Flow pilotato in inglese e la chiusura per inattività.
 
 ### Log
 
@@ -362,7 +403,7 @@ I log sono organizzati per giorno. Un riepilogo JSON viene scritto accanto a ogn
 
 ## Caricamenti e conferma dei diritti di Google
 
-Quando un job usa file di riferimento (frame iniziale/finale, ingredienti), Flow ti chiede di confermare che hai i diritti per ogni file caricato e che rispetti la Politica di uso proibito di Google. FlowPilot fa clic su "Accetto" automaticamente per default, così che i job in coda possono essere eseguiti senza supervizione. Usando file di riferimento stai facendo quella dichiarazione personalmente.
+Quando un job usa file di riferimento (frame iniziale/finale, ingredienti) o crea un personaggio da un file, Flow ti chiede di confermare che hai i diritti per ogni file caricato e che rispetti la Politica di uso proibito di Google. FlowPilot fa clic su "Accetto" automaticamente per default, così che i job in coda possono essere eseguiti senza supervizione. Usando file di riferimento stai facendo quella dichiarazione personalmente.
 
 Per disattivare questo, esegui `flowpilot config set acceptUploadRights false`. I job con caricamenti si fermeranno con una spiegazione.
 

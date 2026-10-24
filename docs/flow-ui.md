@@ -19,6 +19,14 @@ person would. This is what it touches, what it assumes about it, and what to che
 - **Media viewer** (`/project/<project>/edit/<id>`): one media of the project, opened by clicking it or straight from
   its address. It has a _Download media_ button, a rail with the thumbnails of the media around the one open, and controls
   that tell the type: _Save frame_ for a video, the cropping button for an image.
+- **New character** (`/project/<project>/character`): a description field (_Describe your character…_), the image
+  model button, _Start generation_, _Upload_ and _Add from project_ (a _Select media_ dialog that shows the project's
+  images by title only). The project sidebar's _Characters_ button opens it when the project has no characters;
+  otherwise it shows only the characters on the grid.
+- **Character editor** (`/project/<project>/character/<id>`): the name, the voice button (_Select a voice_, or the
+  voice with _Remove_), _Character info_, the image shown with _Download image_ above it, the _Portrait_ and _Body_ tabs
+  (_Create body_ while there is no body), the field _What do you want to change?_, the history of the versions of the
+  tab open, and _Done_, which goes back to the project.
 
 `hl=en` is forced on every Flow URL. Flow follows the Google account language, and the selectors expect the English
 interface.
@@ -45,6 +53,12 @@ What a job needs on the project page:
 | Quality menu (`1K Original size`, `2K Upscaled`, `720p Original size`, `1080p Upscaled`, `4K Upscaled`) | Choosing the download quality                                               |
 | Viewer thumbnail rail                                                                                   | Listing the media of a project                                              |
 | Result _More options_ menu, _Rename_ item, title field being edited                                     | Renaming a result in Flow, when the job asks for it                         |
+| Ingredients panel _Characters_ tab and its _Select project_ picker                                      | Characters, from the project of the job or from another one                 |
+
+What a character job needs on the character pages: the fields, buttons and tabs listed above, the image model menu,
+the _Select media_ dialog, the _Select a voice_ dialog (search, the voices, _Sample dialogue_, _Customize performance_,
+_Preview_, _Save new voice_, _Add to character_), the history versions (`data-media-id`) and the progress of a
+generation (`47%`).
 
 ## How a job runs
 
@@ -61,6 +75,11 @@ What a job needs on the project page:
 6. Open each result in the viewer and download it from _Download media_ at the quality asked for, or by default at
    the best the plan offers (4K, else the 1080p/2K upscale, else the original), write a JSON summary next to it,
    record what was spent.
+
+A character job opens _New character_ to create the character, or the editor of the character from its tile, then
+writes the name, _Character info_ and the voice, generates the changes to the portrait and the body and makes each new
+version the character's, downloads the images with _Download image_, saves with _Done_ and loads the project again to
+check that the character is there by its name.
 
 Step 2 is the reason FlowPilot is careful about the model: the model actually in effect is compared with the one
 asked for, so a request that silently ran with another model is a failure, not a result.
@@ -80,6 +99,20 @@ asked for, so a request that silently ran with another model is a failure, not a
 - **An image has two ids**: the one in its viewer address, which the media list gives and a job records, and the one
   on its image in the project grid (`data-media-id`), which the error of a failed job lists. The viewer opens from
   either.
+- **A character's tile on the grid** opens its editor, not the viewer: the media list skips it.
+- **The character editor saves a version when it is clicked in the history**, at once, but only when it is not the
+  version shown. A new version is shown but not saved, so FlowPilot clicks another version first, then the new one.
+  Name, _Character info_ and voice are saved by Flow as they are written.
+- **The buttons over the character's image** take a click only while the pointer is on the image.
+- **A custom voice** can be saved only after _Preview_ has made a sample: _Save new voice_ shows at once but stays
+  disabled until then. Flow names it "`<voice>` custom".
+- **The project picker of the ingredients panel ignores the mouse** on its options, like the quality menu: FlowPilot
+  picks the project from the keyboard.
+- **A generated portrait or body is always 16:9.** An uploaded file or a project image keeps its shape.
+- **The 2K upscale of an image saved from a character's history** is offered but never delivered: without a quality
+  asked for, FlowPilot downloads the original after 3 minutes and says so in the job's `note`.
+- **A page loaded again without `hl=en`** comes back in the account's language: FlowPilot loads Flow addresses with
+  `hl=en`, never with a plain reload.
 
 ## What it does not do
 

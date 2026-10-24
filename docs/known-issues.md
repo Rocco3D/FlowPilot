@@ -76,14 +76,36 @@ What has been measured, on the owner's plan in October 2026 only: the 2K and 108
 disabled, and Flow makes the upscale on request, so a download takes about 10 seconds longer for an image and up to a
 minute for a video. Other plans may label, price or offer these qualities differently.
 
+Flow sometimes offers an upscale it never delivers: the 2K of an image saved from a character's history (_Save to
+projects_) never arrives, from FlowPilot or by hand. Without a quality asked for, FlowPilot waits 3 minutes, then
+downloads the original and says so in the job's `note`, so such a download takes about 3 minutes longer.
+
 A quality you ask for is the only one tried: if Flow does not offer it, shows it disabled, or offers it only after a
-plan upgrade, the job fails (`download_tier_locked`, `upscale_unavailable`) instead of downloading another one. A file
+plan upgrade, the job fails (`download_tier_locked`, `upscale_unavailable`) instead of downloading another one, and if
+Flow does not deliver it within 3 minutes, with `download_timeout`. A file
 you uploaded to Flow has no quality to choose and is downloaded as it is. FlowPilot downloads from Flow's viewer; when the viewer cannot
 be opened, the job fails with `viewer_not_opened`: the media stays in Flow and can be downloaded later.
 
 A downloaded file counts only when it is on disk and not empty; otherwise the job fails with `download_failed`. When
 an image job fails after finding its results in Flow (for example while downloading them), the error lists their ids (a video tile in Flow carries
 no id), so they can be downloaded instead of generated again; otherwise `GET /media` or `list_media` finds them.
+
+## Characters
+
+- **No cost before the job.** Flow shows no cost in the character pages, so the credit limits cannot stop a character
+  job before it runs. On Google AI Pro characters cost no credits (measured October 2026, with the three Nano Banana
+  models); the job records what the balance says it spent. Other plans have not been checked.
+- **16:9 only.** A generated portrait or body is always 16:9; Flow offers no other shape there. An uploaded file or a
+  project image keeps its shape.
+- **A project image is chosen by title.** Flow's _Add from project_ dialog shows only titles, and Flow reuses them: a
+  title two images share is refused (`media_ambiguous`). Download the image and create the character with `image`.
+- **By name.** A character is found by its exact name in its project; two characters with the same name are refused
+  (`character_ambiguous`): rename one of them in Flow.
+- **A custom voice is named by Flow**, "`<voice>` custom": the name cannot be chosen.
+- **A failed job can leave a character behind.** A job that fails after Flow created the character, for example on a
+  voice that does not exist, leaves it in the project, with what the job did up to that point.
+- **Some editor features are not driven**: _Create my avatar_ (a selfie video), the voice preview on its own, the
+  sample prompts of _New character_ and its _Format_ button, deleting, copying and renaming characters.
 
 ## The project grid must show the newest first
 
@@ -119,7 +141,7 @@ opened. The CLI and the MCP server start it again on the next command, so nothin
 the first command after the pause takes a few seconds longer while Chrome starts.
 
 Every CLI command and MCP tool call that talks to the service gives up if the service does not answer (60 seconds for the plain requests,
-300 for the ones that drive Chrome, 45 minutes for the media list, which waits for a running job) and says so, instead
+300 for the ones that drive Chrome, 45 minutes for the media and character lists, which wait for a running job) and says so, instead
 of waiting forever.
 
 ## Chrome on the FlowPilot profile

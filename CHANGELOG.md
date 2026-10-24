@@ -12,10 +12,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `flowpilot retry <id>`, `POST /jobs/:id/retry` and the MCP tool `retry_job` queue a failed job again as a new job with the same request (`retryOf` names the failed one); it spends the credits again, within the same limits
 - A job records what it really spent (`spent`), from the Flow balance before and after it, when both are known; the monthly spending and limit count it instead of Flow's estimate, and `flowpilot credits` and `GET /credits` also show the estimates alone (`monthEstimate`)
 - `--rename-in-flow` and `renameInFlow` rename each result in Flow to `<project>-<file>`; a rename that fails leaves the file downloaded and is reported in `note`
+- Flow characters: `flowpilot character <name>`, `POST /characters` and the MCP tools `create_character` and `update_character` create a character from a description, an image file or an image of the project, or change an existing one: the portrait, the body, _Character info_ and the voice, from Flow's list or a custom voice made from it. The job downloads the portrait and the body and saves the character. `flowpilot characters`, `GET /characters` and `list_characters` list the characters of a project
+- `--character-project` and `characterProject` take the characters of a job from another project
 
 ### Changed
 
 - With `showBrowser` on, the automation window is a Chrome app window: the Flow page only, without tabs, address bar or side bar
+- Without `upscale`, when Flow never delivers the best quality within 3 minutes, the original is downloaded instead and the job says so in `note`; a quality asked for that Flow does not deliver within 3 minutes fails with `download_timeout` instead of `internal`
+
+### Fixed
+
+- The media list failed when the first tile of the project was a character, which opens its editor instead of the viewer
 
 ## [0.1.5] - 2026-10-23
 
