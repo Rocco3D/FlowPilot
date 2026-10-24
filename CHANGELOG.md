@@ -9,11 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `flowpilot login --wait` waits until the sign-in window is closed, then checks the sign-in and prints the result (`signedIn` with `--json`), exiting with code 1 without the sign-in, so a program running the sign-in knows when it is done
-- `flowpilot retry <id>`, `POST /jobs/:id/retry` and the MCP tool `retry_job` queue a failed job again as a new job with the same request (`retryOf` names the failed one); it spends the credits again, within the same limits
-- A job records what it really spent (`spent`), from the Flow balance before and after it, when both are known; the monthly spending and limit count it instead of Flow's estimate, and `flowpilot credits` and `GET /credits` also show the estimates alone (`monthEstimate`)
+- `flowpilot retry <id>`, `POST /jobs/:id/retry` and the MCP tool `retry_job` queue a failed job again as a new job with the same request (`retryOf` names the failed one); it spends the credits again, like a new job
+- A job records what it really spent (`spent`), from the Flow balance before and after it, when both are known; the monthly spending counts it instead of Flow's estimate, and `flowpilot credits` and `GET /credits` also show the estimates alone (`monthEstimate`)
 - `--rename-in-flow` and `renameInFlow` rename each result in Flow to `<project>-<file>`; a rename that fails leaves the file downloaded and is reported in `note`
 - Flow characters: `flowpilot character <name>`, `POST /characters` and the MCP tools `create_character` and `update_character` create a character from a description, an image file or an image of the project, or change an existing one: the portrait, the body, _Character info_ and the voice, from Flow's list or a custom voice made from it. The job downloads the portrait and the body and saves the character. `flowpilot characters`, `GET /characters` and `list_characters` list the characters of a project
 - `--character-project` and `characterProject` take the characters of a job from another project
+- Videos already in Flow can be edited, extended and continued, by id: `flowpilot edit`, `POST /media/edit` and `edit_video` change a video with Omni 1.1 Flash and save the new version as a media of its own; `flowpilot extend`, `POST /media/extend` and `extend_video` add an 8 s Veo 3.1 Lite clip after a Veo video, making a scene, or after the last clip of a scene; `flowpilot continue`, `POST /media/continue` and `continue_video` start a new video from the last frame of one
+- Scenes: `flowpilot add-clip`, `POST /media/add-clip` and `add_clip` add a video of the project or a file to a video, making a scene, or to a scene, after a given clip; `flowpilot scene-new`, `POST /scenes` and `create_scene` make a scene of one video; `flowpilot scene`, `PATCH /scenes/:id` and `edit_scene` trim, move and remove clips, rename a scene and set its ratio. A scene is downloaded only when asked (`--download`), or by id with `download_media`; jobs report their scene in `sceneId`
+- Before any job that spends credits, the CLI tells the cost, from the models Flow lists, and asks (`--yes` without a terminal); the MCP tools tell the assistant to do the same
+
+### Removed
+
+- The per-job and monthly credit limits (`maxCreditsPerJob`, `monthlyCreditLimit`, `--max-credits`, `--confirm`, the `maxCredits` and `confirm` fields of `POST /jobs`): the Google Flow balance is the only cap
 
 ### Changed
 

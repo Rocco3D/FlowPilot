@@ -45,7 +45,7 @@ All responses are JSON. Error responses use this format:
 
 ### Status Codes
 
-- **201**: Created (successful `POST /jobs`, `POST /jobs/:id/retry` or `POST /media/download`)
+- **201**: Created (successful `POST /jobs`, `POST /jobs/:id/retry`, `POST /media/download`, `POST /media/edit`, `POST /media/extend`, `POST /media/continue`, `POST /media/add-clip`, `POST /scenes` or `PATCH /scenes/:id`)
 - **400**: Bad request (bad_request, config errors)
 - **401**: Unauthorized (missing or invalid token)
 - **403**: Forbidden (bad_host: the `Host` header does not match the service address)
@@ -233,8 +233,6 @@ Provide a JSON object with the following fields (from `JobRequest`):
 - `newProject` (`true` or string, optional): Runs the job in a new project: `true` keeps the name Flow gives it (the date and time), a string names it. Not together with `project`: the request fails with HTTP 400. If Flow does not save the name, the job fails with `project_not_renamed`
 - `outDir` (string, optional): Output directory path. Defaults to the configured output folder.
 - `upscale` (string, optional): Download quality: "original", "1080p" (the 2K upscale for images) or "4k". Left out, the best quality the user's Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original; when Flow never delivers that best quality within 3 minutes, the original is downloaded instead and `note` names the file. A quality asked for is the only one tried: if Flow does not offer it, shows it disabled, or offers it only after a plan upgrade, the job fails with `download_tier_locked` or `upscale_unavailable`, and if Flow does not deliver it within 3 minutes, with `download_timeout`, instead of downloading another quality
-- `maxCredits` (integer, optional): Per-job credit limit for this job; it can only lower `maxCreditsPerJob`, never raise it (raise it with `confirm`)
-- `confirm` (boolean, optional): `true` lets this job exceed both the per-job and monthly credit limits, whatever `maxCredits` says
 - `renameInFlow` (boolean, optional): `true` renames each result in Flow to `<project>-<file>`, the name of its file without the extension, from the result's _Rename_ menu item. It writes to the user's project, so it is off unless asked for. A rename that fails does not fail the job: the file is downloaded, and `note` names the results Flow did not rename
 
 **Response (201):**
@@ -397,7 +395,7 @@ The cancelled job (HTTP 200), with `status` set to `cancelled` and `finishedAt` 
 
 ### POST /jobs/:id/retry
 
-Queues a failed job again, as a new job with the same request. It spends the credits again, like a new job, within the same credit limits. Only a failed job can be retried; any other returns HTTP 409 with `job_not_retryable`.
+Queues a failed job again, as a new job with the same request. It spends the credits again, like a new job. Only a failed job can be retried; any other returns HTTP 409 with `job_not_retryable`.
 
 **Response:**
 
@@ -532,6 +530,9 @@ Queues the download of a media already in a Flow project, as a job. It generates
 the way to get a result back without generating it again, for example after a job that failed once Flow had already
 generated (an image job that fails after finding its results in Flow (for example while downloading them) lists their ids in its error). On Google AI Pro the download costs no credits, upscale included (measured October 2026); other plans have not been checked.
 
+The id can also be a scene's (a job's `sceneId`): the scene is downloaded as one video, in the only quality Flow
+exports it in, so an `upscale` other than "original" fails with `upscale_unavailable`.
+
 **Request Body:**
 
 - `mediaId` (string, required): The media id, from `GET /media` or from a job (`results[].mediaId`, or the error of a failed job).
@@ -594,13 +595,135 @@ curl -X POST http://127.0.0.1:47820/media/download \
   -d '{ "mediaId": "38ad2cc9-bd6e-459a-8a39-1bd35d4d887b", "project": "My project" }'
 ```
 
+### POST /media/edit
+
+Queues the edit of a video already in a Flow project, as a job. Flow changes the newest version of the video with
+Omni 1.1 Flash and adds the result to the video as a new version; the job saves that version in the project as a media
+of its own and downloads it. `results[0].mediaId` is the id of the saved version.
+
+Flow shows no cost before an edit: its credit table says 40 credits, and on Google AI Pro the edit of a 4 s clip cost
+20 (measured October 2026). Tell the user before sending the request. The job records what the balance says it spent
+(`spent`).
+
+**Request Body:**
+
+- `mediaId` (string, required): The id of the video, from `GET /media` or from a job (`results[].mediaId`).
+- `prompt` (string, required): What to change.
+- `project` (string, optional): Project name or id. Left out, the most recent project.
+- `outDir` (string, optional): Output directory path. Defaults to the configured output folder.
+- `upscale` (string, optional): Download quality, as in `POST /jobs`.
+
+The file is saved as `<job id>-1`. Right after the version is saved Flow does not deliver its 1080p upscale: without
+`upscale`, the job downloads the original after 3 minutes and says so in `note`.
+
+A media that is not a video fails the job with `not_a_video` before anything is spent. A job that fails after the
+submit says so in its error, with the address of the video in Flow: the edit stays in the video's history there.
+
+**PowerShell Example:**
+
+```powershell
+$token = Get-Content "$env:APPDATA\FlowPilot\token"
+$body = @{
+    mediaId = "bde7dbe8-e5be-477f-ab1c-dedbd08b734a"
+    project = "My project"
+    prompt = "A small green caterpillar crawls out of the apple"
+} | ConvertTo-Json
+
+$response = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://127.0.0.1:47820/media/edit" `
+  -Headers @{ "Authorization" = "Bearer $token" } `
+  -ContentType "application/json" `
+  -Body $body
+
+$response.id
+```
+
+### POST /media/extend
+
+Queues an extension, as a job: Veo 3.1 Lite adds an 8 s clip after a video already in a Flow project, making a scene
+of the two, or after the last clip of a scene, by the scene's id. Flow extends only clips made with Veo; for the others
+the job fails with `extend_unavailable`, with Flow's reason, before anything is spent. The job's `sceneId` is the
+scene.
+
+The extension of a single video downloads the scene as one video, saved as `<job id>-1`. The extension of a scene
+downloads it only with `download: true`, so a scene can grow clip by clip without a file each time; `POST
+/media/download` downloads it by id at any time.
+
+Flow shows no cost before an extension: its credit table says 10 credits, as measured on Google AI Pro (October 2026).
+
+**Request Body:** `mediaId` (the video or the scene), `prompt`, `project` and `outDir`, as in `POST /media/edit`, and
+`download` (boolean, optional). There is no `upscale`: Flow exports a scene in one quality only (720p in our tests), and
+a request with `upscale` gets 400.
+
+### POST /media/continue
+
+Queues the continuation of a video already in a Flow project, as a job. The job saves the last frame of the video in
+the project with Flow's _Save frame_ (an image titled "Saved frame from `<title>`"), downloads it next to the results
+as `<job id>-frame`, then generates a new video with that frame as its start frame, like `POST /jobs` with
+`startFrame`. It works for every video, and costs what a video with that model costs.
+
+**Request Body:**
+
+- `mediaId` (string, required): The id of the video to continue.
+- `prompt` (string, required): What happens in the new video.
+- `model`, `ratio`, `duration`, `resolution`, `upscale` (optional): As in `POST /jobs`. Without `model`, the configured
+  `defaultVideoModel`, if any.
+- `project` (string, optional): Project name or id. Left out, the most recent project. The new video goes in the same
+  project.
+- `outDir` (string, optional): Output directory path.
+
+The result is the new video, saved as `<job id>-1` with its JSON summary, as for a generation.
+
+### POST /media/add-clip
+
+Queues a job that adds a clip to a video already in a Flow project, making a scene of the two, or to a scene. It costs
+no credits and downloads nothing unless asked. The job's `sceneId` is the scene.
+
+**Request Body:**
+
+- `mediaId` (string, required): The video or the scene the clip goes in.
+- `media` (string): The id of a video of the project to add.
+- `file` (string): The path of a video file to add. It is uploaded to the project, unless an upload with its name
+  (without the extension) is there already.
+- `after` (integer, optional): The clip (from 1) the new one follows; left out, the last. A video has one clip.
+- `project` (string, optional): Project name or id. Left out, the most recent project.
+- `outDir` (string, optional): Output directory path, for `download`.
+- `download` (boolean, optional): Downloads the scene at the end, as `<job id>-1`.
+
+Exactly one of `media` and `file` is required; otherwise the answer is 400. A clip number the scene does not have
+fails the job with `clip_not_found`.
+
+### POST /scenes
+
+Queues a job that makes a scene of one video already in a Flow project. It costs no credits. The job's `sceneId` is the
+new scene.
+
+**Request Body:** `mediaId` (string, required), the video, and `project` (string, optional).
+
+### PATCH /scenes/:id
+
+Queues a job that changes a scene, by its id. It costs no credits. The changes are made in this order, each numbering
+the clips from 1 as the scene is at that step:
+
+- `trim` (object, optional): `clip` (integer), `start` and `end` (numbers, at least one): the seconds cut from the
+  beginning and the end of the clip. A cut that would leave nothing fails the job with `trim_too_long`.
+- `move` (object, optional): `from` and `to` (integers): moves a clip to another position.
+- `remove` (integer, optional): removes a clip.
+- `title` (string, optional): renames the scene.
+- `ratio` (string, optional): "16:9" or "9:16".
+- `project` (string, optional): Project name or id. Left out, the most recent project.
+
+A request with none of them, or a `trim` with neither `start` nor `end`, gets 400. Flow saves the order and the trims a
+few seconds after they are made: the job opens the scene again until it shows every change, else it fails with
+`scene_not_changed`.
+
 ### POST /characters
 
 Queues a character job: it creates a Flow character, or changes an existing one, then downloads its images and saves
 it. A character belongs to a project: a portrait, optionally a body, a voice and "Character info" (how the character
 acts, which Flow's agent uses to write scenes). On Google AI Pro characters cost no credits (measured October 2026).
-Flow shows no cost for them, so the credit limits cannot stop them before they run: the job records `credits: 0` and
-what the balance says it spent (`spent`).
+Flow shows no cost for them: the job records `credits: 0` and what the balance says it spent (`spent`).
 
 **Request Body:**
 
@@ -695,9 +818,6 @@ Retrieves credit information for the account.
 {
   "monthTotal": 250,
   "monthEstimate": 245,
-  "maxCreditsPerJob": 20,
-  "monthlyCreditLimit": 1000,
-  "remaining": 750,
   "flowBalance": {
     "credits": 640,
     "readAt": "2026-10-06T21:22:36.933Z"
@@ -707,11 +827,7 @@ Retrieves credit information for the account.
 
 **Fields:**
 
-- `monthTotal` (integer): Credits spent this month through FlowPilot (FlowPilot's own ledger): for each job, what the Flow balance says it spent when that is known (`spent`), else the cost Flow estimated before the submit. The monthly limit counts this figure.
-- `monthEstimate` (integer): The estimates alone of this month's jobs, to compare with `monthTotal`.
-- `maxCreditsPerJob` (integer): Maximum credits allowed per job.
-- `monthlyCreditLimit` (integer): Monthly credit budget configured in FlowPilot.
-- `remaining` (integer): `monthlyCreditLimit` minus `monthTotal`.
+- `monthTotal` (integer): Credits spent this month through FlowPilot (FlowPilot's own ledger): for each job, what the Flow balance says it spent when that is known (`spent`), else the cost Flow estimated before the submit.- `monthEstimate` (integer): The estimates alone of this month's jobs, to compare with `monthTotal`.
 - `flowBalance` (object, optional): Real Google Flow balance of the account, read from Flow's account panel. While a job is running, the last balance read. Missing when Flow cannot be read (for example Chrome not signed in).
   - `credits` (integer): Credits left on the account.
   - `readAt` (string): ISO 8601 timestamp of the reading.
@@ -726,8 +842,6 @@ Retrieves current configuration values. Optional keys that are not set (`default
 {
   "outputDir": "C:\\Users\\me\\Documents\\FlowPilot",
   "outputs": 1,
-  "maxCreditsPerJob": 20,
-  "monthlyCreditLimit": 1000,
   "port": 47820,
   "logLevel": "info",
   "acceptUploadRights": true,
@@ -766,13 +880,15 @@ Gracefully shuts down the API server.
 
 ## Job Object
 
-The `Job` object represents a generation task, the download of a media already in Flow (`POST /media/download`) or a
-character (`POST /characters`).
+The `Job` object represents a generation task, the download of a media already in Flow (`POST /media/download`), a
+character (`POST /characters`), the edit, extension or continuation of a video (`POST /media/edit`,
+`POST /media/extend`, `POST /media/continue`), or a scene (`POST /media/add-clip`, `POST /scenes`,
+`PATCH /scenes/:id`).
 
 **Fields:**
 
 - `id` (string): Unique job identifier, built from the creation time (e.g., "20261002-143000000-a1b2").
-- `request` (object): The request that created this job. For a download, the body of `POST /media/download` with `type` set to "download" and `outDir` filled in. For a character, the body of `POST /characters` with `type` set to "character" and `outDir` filled in. For a generation, the `JobRequest`, with what it left out filled in from the configuration (`model`, `outputs`, `outDir`), plus one field the service sets itself:
+- `request` (object): The request that created this job. For a download, the body of `POST /media/download` with `type` set to "download" and `outDir` filled in. For a character, the body of `POST /characters` with `type` set to "character" and `outDir` filled in. For an edit, an extension, a continuation or a clip added, the body of its request with `type` set to "edit", "extend", "continue" or "add-clip" and `outDir` filled in; for a scene made or changed, the body with `type` "scene-new" or "scene-edit" (and `sceneId` from the address); a continuation also gets `model` and `modelFromConfig` as a generation does. For a generation, the `JobRequest`, with what it left out filled in from the configuration (`model`, `outputs`, `outDir`), plus one field the service sets itself:
   - `modelFromConfig` (boolean): `true` when `model` came from `defaultVideoModel` or `defaultImageModel`, the only case in which a model Flow no longer offers may be replaced by its successor. A value sent by the client is ignored.
 - `status` (string): Current status (see below).
 - `createdAt` (string): ISO 8601 timestamp when the job was created.
@@ -785,8 +901,9 @@ character (`POST /characters`).
 - `modelUsed` (string, optional): The model the job really ran with. It differs from `request.model` when a configured default model Flow no longer offers was replaced by its successor, so a client can read what ran without parsing the note.
 - `note` (string, optional): Something worth telling the user about how the job ran, in words. Present when a configured default model Flow no longer offers was replaced by its successor, so the client can show why the job used a different model, when Flow did not rename some results asked for with `renameInFlow`, and when Flow never delivered the best quality of some files, which were downloaded as originals.
 - `retryOf` (string, optional): The id of the failed job this job retries (`POST /jobs/:id/retry`).
+- `sceneId` (string, optional): The scene the job made or changed: an extension, a clip added, a scene made or changed.
 - `error` (object, optional): Error details if the job failed.
-  - `code` (string): Error code (e.g., "credits_over_job_limit", "agent_mode_on").
+  - `code` (string): Error code (e.g., "credits_exhausted", "agent_mode_on").
   - `message` (string): Human-readable message. When a generation fails after finding its results in Flow (for example while downloading them), the message lists their ids for an image job (a video tile in Flow carries no id), to download them with `POST /media/download` instead of generating them again; `GET /media` finds them otherwise.
   - `detail` (string, optional): First line of the original error when the failure was unexpected.
 

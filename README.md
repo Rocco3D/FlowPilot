@@ -146,8 +146,8 @@ generated portrait or body is always 16:9; a file or a project image keeps its s
 like a generation (`--project`, `--new-project`, or the question in a terminal); a change looks for the character in
 `--project`, else in the most recent project.
 
-On Google AI Pro characters cost 0 credits (measured October 2026). Flow shows no cost for them, so the credit limits
-cannot stop them before they run: the job records what the balance says it spent.
+On Google AI Pro characters cost 0 credits (measured October 2026). Flow shows no cost for them: the job records what
+the balance says it spent.
 
 List the characters of a project:
 
@@ -157,6 +157,62 @@ flowpilot characters --project "My project"
 
 Use a character in a generation with `--character "Nino"`; add `--character-project "Other project"` to take it from
 another project.
+
+### Edit, extend and continue a video
+
+A video already in Flow can be changed by its id: the `mediaId` of a job's result (`flowpilot job <id> --json`), or
+the id from the media list of the [HTTP API](docs/api.md) or the [MCP server](docs/mcp.md). `--project` names the
+project the video is in; left out, the most recent one.
+
+```bash
+flowpilot edit <id> --prompt "A small green caterpillar crawls out of the apple"
+flowpilot extend <id> --prompt "A hand enters the frame and picks up the apple"
+flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model "Omni 1.1 Flash" --duration 4
+```
+
+- `edit` changes the video with Omni 1.1 Flash. Flow adds the change to the video as a new version; FlowPilot saves
+  that version in the project as a media of its own (its id is in the job's result) and downloads it. The change
+  applies to the newest version of the video.
+- `extend` adds an 8 s clip with Veo 3.1 Lite after a video, making a scene of the two, or after the last clip of a
+  scene, by the scene's id. Flow extends only clips made with Veo; for the others the job fails with
+  `extend_unavailable` before anything is spent. The extension of a single video downloads the scene as one video;
+  the extension of a scene downloads it only with `--download`, so a scene can grow clip by clip without a file each
+  time. Flow exports a scene in one quality only (720p in our tests): there is no `--upscale`. The job prints the
+  scene's id.
+- `continue` saves the last frame of the video in the project ("Saved frame from `<title>`"), downloads it next to
+  the results as `<job id>-frame`, and uploads it as the start frame of a new video, generated like any other: any
+  video model, `--ratio`, `--duration`, `--resolution` and `--upscale` work as for `flowpilot video`. It works for
+  every video.
+
+Flow shows no cost before an edit or an extension. FlowPilot asks first and gives the figures it knows: Flow's credit
+table says 40 credits for an edit and 10 for an extension; on Google AI Pro an edit of a 4 s clip cost 20 (October
+2026). The job records what the balance says it really spent.
+
+### Scenes
+
+A scene is a sequence of clips that Flow plays and downloads as one video. Make one from a video, add clips, then
+change it; none of this costs credits, and nothing is downloaded until you ask.
+
+```bash
+flowpilot scene-new <video id>
+flowpilot add-clip <scene id> --media <video id>
+flowpilot add-clip <scene id> --file clip.mp4 --after 1
+flowpilot scene <scene id> --trim 2 --start 1 --end 0.5
+flowpilot scene <scene id> --move 3 --to 1 --title "Opening" --ratio 16:9
+```
+
+- `scene-new` makes a scene of one video and prints its id.
+- `add-clip` adds a clip to a scene, or to a video, which becomes a scene of the two: a video of the project
+  (`--media`, by its id) or a file (`--file`), uploaded to the project unless an upload with its name is there
+  already. `--after <n>` puts it after clip `n`; left out, at the end.
+- `scene` changes a scene: `--trim <n>` cuts `--start` and `--end` seconds from clip `n`, `--move <n> --to <m>` moves
+  a clip, `--remove <n>` removes one, `--title` renames the scene and `--ratio` sets it to 16:9 or 9:16. The changes
+  are made in this order, each counting the clips as the scene is at that step. Flow saves the order and the trims a
+  few seconds later; the job opens the scene again until it shows them.
+- `--download` on `add-clip` downloads the scene at the end. A scene can also be downloaded at any time by its id
+  with `download_media` (see [Media already in Flow](#media-already-in-flow)).
+
+Clips are numbered from 1, left to right.
 
 ### Advanced options
 
@@ -172,8 +228,7 @@ another project.
 - `--json`: Output JSON instead of human-readable text
 - `--out ~/Downloads`: Save results to a custom folder (default: configured output folder)
 - `--upscale 4k`: Download quality: `original`, `1080p` (2K for images) or `4k`. Left out, FlowPilot downloads the best quality your Flow plan offers: 4K when the plan has it, else the 1080p/2K upscale, otherwise the original; when Flow never delivers that best quality, FlowPilot downloads the original after 3 minutes and says so. A quality asked for that the plan does not offer fails the job
-- `--max-credits 10`: Lower the per-job credit limit for this run (it can never raise it)
-- `--confirm`: Allow the job to exceed the per-job and monthly credit limits
+- `--yes`: Accept the cost without the question; without a terminal, a job that spends credits needs it
 - `--rename-in-flow`: Rename each result in Flow to `<project>-<file>`, the name of its file without the extension. It writes to your project, so it is off unless you ask for it. A rename that fails leaves the file downloaded, and the job says which results were not renamed
 
 ## Models and credits
@@ -219,12 +274,20 @@ The configured model Nano Banana 2 is no longer offered by Flow, so this job use
 Nothing else is guessed. A model asked for explicitly with `--model` is never replaced, because you asked for that
 one by name: it fails and lists the available models. See [docs/known-issues.md](docs/known-issues.md).
 
-### Credit guard
+### Credits
 
-FlowPilot protects your account with two limits:
+FlowPilot has no credit limit of its own: the only cap is your Google Flow balance, which Flow enforces. Before any
+job that spends credits, the CLI tells you the cost and asks:
 
-- **Per-job limit** (default 20 credits): Jobs that exceed this are rejected unless you pass `--confirm`
-- **Monthly limit** (default 1000 credits): If you're approaching the monthly limit, jobs are rejected unless you pass `--confirm`
+```
+It costs 10 credits. Go ahead? [y/N]
+```
+
+The cost comes from the models Flow offers (`flowpilot models`), for the model, resolution and duration asked, times
+the outputs. When the request leaves them out, Flow's own selection decides, and the question gives the range ("from 7
+to 100 credits"). A job that costs nothing, like an image with a Nano Banana model, does not ask. Without a terminal,
+a job that spends credits needs `--yes`. Through MCP the assistant has to tell you the cost and get a yes; the HTTP
+API asks nothing and leaves it to the caller.
 
 Check your spending:
 
@@ -232,9 +295,9 @@ Check your spending:
 flowpilot credits
 ```
 
-The spending and the limits are counted by FlowPilot itself. The same command also shows your real Google Flow balance, read from Flow's account panel. While a job is running, it shows the last balance read instead of touching the page. After each generation, the job result includes the balance left (`balance`).
+It shows what FlowPilot spent this month and your real Google Flow balance, read from Flow's account panel. While a job is running, it shows the last balance read instead of touching the page. After each generation, the job result includes the balance left (`balance`).
 
-FlowPilot checks the cost Flow shows before submitting, then reads the balance after the job. When it also knows the balance from before the job (the last one it read: after the previous job or from `flowpilot credits`), the difference is what the job really spent (`spent` in the job result). The monthly spending counts that figure when it is known and Flow's estimate otherwise; `flowpilot credits` also shows the estimates alone. The difference is all FlowPilot sees: credits you spend in Flow yourself, or with another installation, between the two readings are counted in it, and a balance that went up (new monthly credits, a top-up) leaves `spent` out.
+FlowPilot reads the cost Flow shows before submitting, then reads the balance after the job. When it also knows the balance from before the job (the last one it read: after the previous job or from `flowpilot credits`), the difference is what the job really spent (`spent` in the job result). The monthly spending counts that figure when it is known and Flow's estimate otherwise; `flowpilot credits` also shows the estimates alone. The difference is all FlowPilot sees: credits you spend in Flow yourself, or with another installation, between the two readings are counted in it, and a balance that went up (new monthly credits, a top-up) leaves `spent` out.
 
 ## Jobs and the service
 
@@ -276,12 +339,12 @@ Run a failed job again:
 flowpilot retry <id>
 ```
 
-The retry is a new job with the same request; `flowpilot job <id>` shows the failed one it retries. It spends the credits again, like a new job, within the same credit limits: the command does not ask, it says so. Only a failed job can be retried: any other fails with `job_not_retryable`.
+The retry is a new job with the same request; `flowpilot job <id>` shows the failed one it retries. It spends the credits again, like a new job, and asks first like one. Only a failed job can be retried: any other fails with `job_not_retryable`.
 
 ### Media already in Flow
 
-Images and videos already in a Flow project, from an earlier job, another tool or an upload, can be listed and
-downloaded again without generating anything, through the [HTTP API](docs/api.md) (`GET /media`,
+Images, videos and scenes already in a Flow project, from an earlier job, another tool or an upload, can be listed and
+downloaded again without generating anything (a scene comes as one video), through the [HTTP API](docs/api.md) (`GET /media`,
 `POST /media/download`) or the [MCP server](docs/mcp.md) (`list_media`, `download_media`). There is no CLI command for
 it. The file is saved as `<project>-media-<id>`. On Google AI Pro the download costs no credits, upscale included (measured October 2026); other plans have not been checked.
 
@@ -311,8 +374,6 @@ flowpilot config set outputDir ~/Videos # Change a setting
 | `defaultVideoModel`  | (auto)                | Model for video jobs without `--model`                                                                                                                    |
 | `defaultImageModel`  | (auto)                | Model for image jobs without `--model`                                                                                                                    |
 | `outputs`            | 1                     | Outputs per job when none is requested (1–4)                                                                                                              |
-| `maxCreditsPerJob`   | 20                    | Per-job credit limit                                                                                                                                      |
-| `monthlyCreditLimit` | 1000                  | Monthly credit budget                                                                                                                                     |
 | `locale`             | (auto)                | Language: `en` or `it`; auto-detect from system                                                                                                           |
 | `port`               | 47820                 | HTTP API port                                                                                                                                             |
 | `logLevel`           | info                  | Log level: debug, info, warn, error                                                                                                                       |
@@ -322,7 +383,7 @@ flowpilot config set outputDir ~/Videos # Change a setting
 
 With no `defaultVideoModel` or `defaultImageModel` the model already selected in Flow is used.
 
-Changes to `idleMinutes`, `showBrowser` and `locale` take effect the next time the service starts (after `flowpilot stop` or an idle shutdown). `defaultVideoModel`, `defaultImageModel` and `outputs` are read every time a job is created. FlowPilot writes `defaultVideoModel` and `defaultImageModel` back when Flow retires the configured model and offers the next version of the same name; `outputs`, the limits and the language are only ever changed by you.
+Changes to `idleMinutes`, `showBrowser` and `locale` take effect the next time the service starts (after `flowpilot stop` or an idle shutdown). `defaultVideoModel`, `defaultImageModel` and `outputs` are read every time a job is created. FlowPilot writes `defaultVideoModel` and `defaultImageModel` back when Flow retires the configured model and offers the next version of the same name; `outputs` and the language are only ever changed by you.
 
 ## Languages
 

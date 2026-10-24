@@ -92,8 +92,7 @@ no id), so they can be downloaded instead of generated again; otherwise `GET /me
 
 ## Characters
 
-- **No cost before the job.** Flow shows no cost in the character pages, so the credit limits cannot stop a character
-  job before it runs. On Google AI Pro characters cost no credits (measured October 2026, with the three Nano Banana
+- **No cost before the job.** Flow shows no cost in the character pages. On Google AI Pro characters cost no credits (measured October 2026, with the three Nano Banana
   models); the job records what the balance says it spent. Other plans have not been checked.
 - **16:9 only.** A generated portrait or body is always 16:9; Flow offers no other shape there. An uploaded file or a
   project image keeps its shape.
@@ -106,6 +105,32 @@ no id), so they can be downloaded instead of generated again; otherwise `GET /me
   voice that does not exist, leaves it in the project, with what the job did up to that point.
 - **Some editor features are not driven**: _Create my avatar_ (a selfie video), the voice preview on its own, the
   sample prompts of _New character_ and its _Format_ button, deleting, copying and renaming characters.
+
+## Editing, extending and continuing a video
+
+- **No cost before an edit or an extension.** Flow shows none. Its credit table says 40 credits for an edit and 10 for
+  an extension; on Google AI Pro an edit of a 4 s clip cost 20 and an extension 10 (October 2026). Longer clips and
+  other plans have not been measured. The question of the CLI gives these figures; the job records what the balance
+  says it really spent.
+- **Only Veo clips can be extended.** Flow refuses the others ("Only Veo-generated videos can be extended"), and the
+  job fails with `extend_unavailable` before anything is spent. `continue` works for every video.
+- **Scenes.** Flow makes a scene from a video's viewer only by adding a second clip: `scene-new` adds the video after
+  itself and removes the copy. "Select media" shows the videos by title only; FlowPilot tells them apart by the
+  thumbnail of the video's viewer. A file is added by its name: an upload with the same name already in the project
+  is used instead of uploading the file again. Flow saves the order and the trims of a scene a few seconds after they
+  are made; a move is checked by the lengths of the clips, so swapping two clips of the same length cannot be checked.
+- **An edit changes the newest version.** Flow keeps the versions of a video in its history and edits the newest; the
+  edited version is saved as a media of its own, so the video it came from keeps all its versions too.
+- **The upscale of an edit is not ready at once.** Right after the edited version is saved, Flow does not deliver its
+  1080p upscale: without a quality asked for, the job downloads the original after 3 minutes and says so in `note`. A
+  later download of the same media gets the upscale.
+- **A scene comes in one quality.** Flow exports a scene in one quality only (720p in our tests), so an extension has
+  no `upscale`, and downloading a scene by id with an `upscale` other than "original" fails.
+- **What stays in the project.** An edit leaves the new version in the history of the video and its saved copy; an
+  extension or a clip added leaves a scene; a file added leaves its upload; a continuation leaves the saved frame ("Saved frame from `<title>`") and the uploaded copy
+  of it used as the start frame.
+- **A failed edit** has not been seen yet: how Flow shows it is not known. A job that fails after the submit says that
+  credits were spent and gives the address of the video in Flow.
 
 ## The project grid must show the newest first
 
@@ -159,14 +184,17 @@ hand to see what FlowPilot did about it.
 
 ## Credits are Flow's decision
 
-FlowPilot reads the cost Flow shows for the chosen settings, checks it against your limits, and records it. After the
-job it reads the balance, and when it knows the balance from before (the last one it read, after the previous job or
-from `flowpilot credits`) it records the difference as what the job spent; the monthly limit counts that figure. The
+FlowPilot has no credit limit of its own: the only cap is the account's balance, which Flow enforces. The CLI tells the
+cost before a job that spends credits and asks; it reckons it from the models Flow lists, and when the request leaves
+the model, resolution or duration to Flow's own selection it can only give a range. FlowPilot reads the cost Flow shows
+for the chosen settings and records it. After the job it reads the balance, and when it knows the balance from before
+(the last one it read, after the previous job or from `flowpilot credits`) it records the difference as what the job
+spent; the monthly total counts that figure. The
 difference is all FlowPilot sees: credits spent in Flow by hand, or by another installation, between the two readings
 are counted as spent by the job. The first job after the service starts has no balance from before, unless
 `flowpilot credits` read one, and a balance that went up (new monthly credits, a top-up) is not counted. Flow is what charges the account, and it can change prices and plans: the costs in the
-README are the ones observed in October 2026, not a promise. `flowpilot credits` shows what has been spent and what
-is left.
+README are the ones observed in October 2026, not a promise. `flowpilot credits` shows what has been spent and the
+balance.
 
 ## References and uploads
 

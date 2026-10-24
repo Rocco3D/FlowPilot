@@ -18,7 +18,18 @@ person would. This is what it touches, what it assumes about it, and what to che
 - **Project page** (the composer): where a job runs.
 - **Media viewer** (`/project/<project>/edit/<id>`): one media of the project, opened by clicking it or straight from
   its address. It has a _Download media_ button, a rail with the thumbnails of the media around the one open, and controls
-  that tell the type: _Save frame_ for a video, the cropping button for an image.
+  that tell the type: _Save frame_ for a video, the cropping button for an image. A media's versions are in its
+  history, each with a _More options_ menu (_Save to projects_, _Download_) shown while the pointer is on the version.
+  A video's viewer has an edit composer (_Describe how to edit this video…_, Omni 1.1 Flash, no cost shown), the
+  player's _Skip to next clip_, which parks it on the last frame, and _Add clip_, whose _Extend (Veo 3.1 - Lite)_ item
+  turns the composer into _What happens next?_; Flow disables it for videos not made with Veo, with the reason in its
+  tooltip.
+- **Scene viewer** (`/project/<project>/scene/<id>`): a timeline of clips, where a clip still being generated is a
+  placeholder, and _Download scene_, which joins the clips into one video. The selected clip shows a "+" (_Add clip_,
+  with _Add clip_ and _Extend (Veo 3.1 - Lite)_) and trim handles on both ends; a clip is moved by dragging it and
+  removed from its right-click menu (_Delete_). The scene's title is editable and _Toggle aspect ratio_ switches it
+  between 9:16 and 16:9. _Add clip_ opens _Select media_: the project's videos by title, _Upload media_ and _Add
+  media_. A video's id opened as a scene makes Flow show "Something went wrong".
 - **New character** (`/project/<project>/character`): a description field (_Describe your character…_), the image
   model button, _Start generation_, _Upload_ and _Add from project_ (a _Select media_ dialog that shows the project's
   images by title only). The project sidebar's _Characters_ button opens it when the project has no characters;
@@ -81,6 +92,15 @@ writes the name, _Character info_ and the voice, generates the changes to the po
 version the character's, downloads the images with _Download image_, saves with _Done_ and loads the project again to
 check that the character is there by its name.
 
+An edit opens the video's viewer, types the prompt in its edit composer and submits, waits for the progress (`47%`) to
+go and for a new version in the history, saves that version with _Save to projects_, finds the copy first on the
+grid and downloads it. An extension selects the last clip, opens its "+", _Extend_, submits and waits in the scene
+viewer for the new clip. A clip added opens the "+" of the clip it follows, _Add clip_, picks the video in _Select
+media_ (or uploads the file) and presses _Add media_. A continuation parks the player on the last frame, presses _Save
+frame_, downloads the saved image from its viewer, opened from the grid, and runs a video job with it as the start
+frame. A change to a scene drags clips and trim handles with the mouse, then opens the scene again until Flow shows
+the change saved.
+
 Step 2 is the reason FlowPilot is careful about the model: the model actually in effect is compared with the one
 asked for, so a request that silently ran with another model is a failure, not a result.
 
@@ -111,6 +131,16 @@ asked for, so a request that silently ran with another model is a failure, not a
 - **A generated portrait or body is always 16:9.** An uploaded file or a project image keeps its shape.
 - **The 2K upscale of an image saved from a character's history** is offered but never delivered: without a quality
   asked for, FlowPilot downloads the original after 3 minutes and says so in the job's `note`.
+- **The timeline draws its clips again** while it loads their frames: a click meanwhile lands on another clip.
+  FlowPilot waits for the frames and checks which clip is selected before using its "+".
+- **A mouse click on an item of a clip's "+" menu** also reaches the timeline under the menu and selects the first
+  clip, which the new clip would then follow: FlowPilot clicks those items in the page instead.
+- **In _Select media_ a click selects a video and a second click on the selected one adds it at once.** The preview of
+  the selected video plays `/video/<id>`, where the id is the thumbnail of that video in its viewer: that is how
+  FlowPilot tells apart videos with the same title. An upload shows at once as _Uploading_, and _Add media_ pressed
+  before it is done adds nothing.
+- **The version and the saved frame menus** (_More options_ of a version in the history) show only while the pointer
+  is on the version's image or video.
 - **A page loaded again without `hl=en`** comes back in the account's language: FlowPilot loads Flow addresses with
   `hl=en`, never with a plain reload.
 
