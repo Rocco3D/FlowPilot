@@ -69,6 +69,29 @@ export default {
   "generate.endFrameOption": "Percorso dell'immagine del fotogramma finale",
   "generate.ingredientOption": "Percorsi delle immagini degli ingredienti",
   "generate.characterOption": "Nomi dei personaggi",
+  "generate.characterProjectOption":
+    "Progetto da cui prendere i personaggi; se non indicato, il progetto del job",
+  "character.description":
+    "Crea un personaggio Flow, o modificane uno esistente, e scarica le sue immagini",
+  "character.nameArgument": "Nome del personaggio nuovo, o del personaggio da modificare",
+  "character.descriptionOption": "Genera il ritratto da questa descrizione",
+  "character.imageOption": "Usa questo file immagine come ritratto, così com'è",
+  "character.fromMediaOption":
+    "Usa come ritratto, così com'è, l'immagine del progetto con questo titolo esatto",
+  "character.modelOption": "Modello d'immagine delle generazioni",
+  "character.changeOption":
+    "Modifica il ritratto attuale come descritto; il risultato diventa il ritratto",
+  "character.bodyOption": "Genera il corpo da questa descrizione, o modifica il corpo",
+  "character.infoOption":
+    "Character info: come si comporta il personaggio, usato dall'agente di Flow",
+  "character.voiceOption": "Voce dell'elenco di Flow, o voce personalizzata del progetto",
+  "character.voiceLineOption":
+    "Battuta di prova (al massimo 120 caratteri) di una voce personalizzata fatta da --voice",
+  "character.voiceStyleOption":
+    "Stile di interpretazione di una voce personalizzata fatta da --voice",
+  "characters.description": "Elenca i personaggi di un progetto Flow",
+  "characters.projectOption": "Nome del progetto Flow; se non indicato, il più recente",
+  "characters.empty": "Il progetto {project} non ha personaggi.",
   "generate.projectOption": "Nome del progetto Flow",
   "generate.newProjectOption":
     "Esegui il job in un nuovo progetto Flow, con il nome indicato o quello che dà Flow",

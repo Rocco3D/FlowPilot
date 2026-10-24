@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { Page } from "playwright-core";
 import { BrowserSession } from "../browser/session.js";
 import { loadConfig } from "../core/config.js";
@@ -5,6 +7,7 @@ import { FlowPilotError } from "../core/errors.js";
 import { annotateSpend, checkSpend, jobLimit, recordSpend } from "../core/credits.js";
 import { createLogger } from "../core/logger.js";
 import type {
+  CharacterRequest,
   FlowBalance,
   Job,
   JobResult,
@@ -18,6 +21,20 @@ import type {
 } from "../core/schemas.js";
 import { t } from "../i18n/index.js";
 import { readBalance } from "./balance.js";
+import {
+  changePortrait,
+  createCharacter,
+  createsCharacter,
+  downloadCharacter,
+  finishCharacter,
+  listCharacters,
+  makeBody,
+  openCharacter,
+  setInfo,
+  setName,
+  setVoice,
+  showAllMedia,
+} from "./characters.js";
 import { clearComposer } from "./cleanup.js";
 import { downloadMedia, downloadResult, resultBaseName, writeSummary } from "./download.js";
 import type { FlowDriver, FlowJobResult } from "./driver.js";
@@ -197,6 +214,7 @@ export class RealFlowDriver implements FlowDriver {
     return this.asJob(() => {
       const { request } = job;
       if (request.type === "download") return this.downloadMedia(request, onProgress);
+      if (request.type === "character") return this.runCharacter(job, request, onProgress);
       return this.runJob(job, request, onProgress, onSpend);
     });
   }
@@ -230,6 +248,20 @@ export class RealFlowDriver implements FlowDriver {
     });
   }
 
+  listCharacters(
+    project?: string,
+  ): Promise<{ project: ProjectRef; characters: { name: string }[] }> {
+    return this.asJob(async () => {
+      const page = await this.session.page();
+      const opened = await this.openExistingProject(page, project);
+      try {
+        return { project: opened, characters: await listCharacters(page) };
+      } finally {
+        await showAllMedia(page).catch(() => undefined);
+      }
+    });
+  }
+
   private async downloadMedia(
     request: MediaDownloadRequest,
     onProgress?: (status: JobStatus) => void,
@@ -237,11 +269,110 @@ export class RealFlowDriver implements FlowDriver {
     const page = await this.session.page();
     const project = await this.openExistingProject(page, request.project);
     onProgress?.("downloading");
-    const file = await downloadMedia(page, project, request.mediaId, {
+    const { original, ...file } = await downloadMedia(page, project, request.mediaId, {
       upscale: request.upscale,
       outDir: request.outDir ?? loadConfig().outputDir,
     });
-    return { results: [{ ...file, mediaId: request.mediaId }], credits: 0 };
+    return {
+      results: [{ ...file, mediaId: request.mediaId }],
+      credits: 0,
+      ...(original
+        ? { note: t("flow.download.originalInstead", { files: path.basename(file.path) }) }
+        : {}),
+    };
+  }
+
+  /**
+   * Creates a character, or opens the one named, then applies what the request asks in the editor, downloads its
+   * images and saves it with "Done".
+   */
+  private async runCharacter(
+    job: Job,
+    request: CharacterRequest,
+    onProgress?: (status: JobStatus) => void,
+  ): Promise<FlowJobResult> {
+    if (request.image !== undefined && !fs.existsSync(request.image)) {
+      throw new FlowPilotError("input_file_not_found", "flow.refs.fileNotFound", {
+        path: request.image,
+      });
+    }
+    const config = loadConfig();
+    const balanceBefore = this.lastBalance?.credits;
+    const page = await this.session.page();
+    const creates = createsCharacter(request);
+    let project: ProjectRef;
+    if (creates) {
+      await this.openProjectFor(page, request.project, request.newProject);
+      project = await this.openedProject(page);
+    } else {
+      project = await this.openExistingProject(page, request.project);
+    }
+    // Flow shows no cost in the character pages: the ledger gets 0, and the balance says what was spent.
+    recordSpend({
+      jobId: job.id,
+      model: request.model ?? "character",
+      credits: 0,
+      at: new Date().toISOString(),
+    });
+    try {
+      if (creates) {
+        await createCharacter(page, project.id, request, {
+          acceptUploadRights: config.acceptUploadRights,
+          log: createLogger({ level: config.logLevel }),
+        });
+        await setName(page, request.name);
+      } else {
+        await openCharacter(page, request.name);
+      }
+      if (request.info !== undefined) await setInfo(page, request.info);
+      if (request.voice) {
+        await setVoice(page, request.voice, {
+          ...(request.voiceLine !== undefined ? { line: request.voiceLine } : {}),
+          ...(request.voiceStyle !== undefined ? { style: request.voiceStyle } : {}),
+        });
+      }
+      if (request.change) await changePortrait(page, request.change, request.model);
+      if (request.body) await makeBody(page, request.body, request.model);
+      onProgress?.("downloading");
+      const files = await downloadCharacter(
+        page,
+        request.outDir ?? config.outputDir,
+        project.name,
+        request.name,
+      );
+      await finishCharacter(page, project.id, request.name);
+      return {
+        results: files.map((file) => ({ path: file, type: "image" as const })),
+        credits: 0,
+        ...(await this.readSpend(page, job.id, balanceBefore)),
+      };
+    } finally {
+      await showAllMedia(page).catch(() => undefined);
+    }
+  }
+
+  /** Reads the balance after a job, writes it in the ledger with what it says was spent, and returns both. */
+  private async readSpend(
+    page: Page,
+    jobId: string,
+    balanceBefore: number | undefined,
+  ): Promise<{ balance?: number; spent?: number }> {
+    // The balance is a bonus: a failed read never fails a finished job.
+    const balance = await readBalance(page)
+      .then((credits) => this.remember(credits).credits)
+      .catch(() => undefined);
+    // A balance that went up (monthly credits, a top-up) says nothing about this job.
+    const spent =
+      balance !== undefined && balanceBefore !== undefined && balanceBefore >= balance
+        ? balanceBefore - balance
+        : undefined;
+    if (balance !== undefined) {
+      annotateSpend(jobId, { balance, ...(spent !== undefined ? { spent } : {}) });
+    }
+    return {
+      ...(balance !== undefined ? { balance } : {}),
+      ...(spent !== undefined ? { spent } : {}),
+    };
   }
 
   private async runJob(
@@ -287,6 +418,7 @@ export class RealFlowDriver implements FlowDriver {
       onProgress?.("downloading");
       const outDir = request.outDir ?? config.outputDir;
       const results: JobResult[] = [];
+      const originals: string[] = [];
       for (const [i, item] of items.entries()) {
         const file = await downloadResult(page, item, {
           type: request.type,
@@ -301,27 +433,23 @@ export class RealFlowDriver implements FlowDriver {
           type: request.type,
           ...(file.mediaId ? { mediaId: file.mediaId } : {}),
         });
+        if (file.original) originals.push(path.basename(file.path));
       }
-      const note = request.renameInFlow ? await this.renameResults(page, job.id, items) : undefined;
-      // The balance is a bonus: a failed read never fails a finished job.
-      const balance = await readBalance(page)
-        .then((credits) => this.remember(credits).credits)
-        .catch(() => undefined);
-      // A balance that went up (monthly credits, a top-up) says nothing about this job.
-      const spent =
-        balance !== undefined && balanceBefore !== undefined && balanceBefore >= balance
-          ? balanceBefore - balance
-          : undefined;
-      if (balance !== undefined) {
-        annotateSpend(job.id, { balance, ...(spent !== undefined ? { spent } : {}) });
-      }
+      const renamed = request.renameInFlow
+        ? await this.renameResults(page, job.id, items)
+        : undefined;
+      const note = [
+        ...(originals.length > 0
+          ? [t("flow.download.originalInstead", { files: originals.join(", ") })]
+          : []),
+        ...(renamed ? [renamed] : []),
+      ].join(" ");
       return {
         results,
         credits: cost,
-        ...(spent !== undefined ? { spent } : {}),
         modelUsed: model,
         ...(modelReplaced ? { modelReplaced } : {}),
-        ...(balance !== undefined ? { balance } : {}),
+        ...(await this.readSpend(page, job.id, balanceBefore)),
         ...(note ? { note } : {}),
       };
     } catch (error) {
@@ -370,6 +498,18 @@ export class RealFlowDriver implements FlowDriver {
       throw new FlowPilotError("project_not_found", "flow.nav.noProjects");
     }
     return openProject(page, first.id);
+  }
+
+  /** The project open on the page: its id from the address, its name from the title field. */
+  private async openedProject(page: Page): Promise<ProjectRef> {
+    const id = PROJECT_PATH_RE.exec(new URL(page.url()).pathname)?.[1];
+    if (!id) throw new FlowPilotError("project_not_opened", "flow.nav.projectNotOpened");
+    const name = await selectors.projectTitle
+      .locate(page)
+      .first()
+      .inputValue({ timeout: 5000 })
+      .catch(() => "");
+    return { id, name };
   }
 
   /** Opens a new project when asked, else the named project, else the most recent one, else a new one. */

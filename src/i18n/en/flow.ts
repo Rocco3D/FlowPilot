@@ -60,6 +60,22 @@ export default {
   "download.noSource": "Could not find the media file of a result.",
   "download.fileMissing": "The downloaded file {path} is missing or empty.",
   "download.mediaNotFound": "Flow shows no media with id {id} in project {project}.",
+  "download.timeout": "Flow did not deliver the download ({quality}) within 3 minutes.",
+  "download.originalInstead":
+    "Flow never delivered the best quality of these files, so they were downloaded as originals: {files}.",
+  "character.notOpened": "Flow did not open the character editor.",
+  "character.noImage": "Flow did not give the new character an image.",
+  "character.versionNotShown": "Flow did not show the new version of the character's image.",
+  "character.notSaved": "Flow does not list the character {name} in the project after saving it.",
+  "character.ambiguous":
+    "The project has more than one character named {name}: rename one of them in Flow.",
+  "character.mediaNotFound": "The project has no image titled {title}.",
+  "character.mediaAmbiguous":
+    "The project has more than one image titled {title}: download the one you want and use it as the image to upload.",
+  "character.voiceDialogNotOpen": 'The Flow dialog "Select a voice" did not open.',
+  "character.voiceNotFound": "Flow offers no voice named {voice}.",
+  "character.voiceNotSaved": "Flow did not let FlowPilot save the custom voice made from {voice}.",
+  "character.voiceNotSet": "Flow does not show the voice {voice} on the character.",
   "balance.unreadable": "Could not read the credit balance from Flow's account panel.",
   "driver.notSignedIn": "Chrome is connected but not signed in to Flow. Run the login command.",
   "driver.jobRunning": "A job is using Flow right now: try again when it ends.",

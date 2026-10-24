@@ -19,6 +19,8 @@ export const JobRequest = z.object({
   endFrame: z.string().optional(),
   ingredients: z.array(z.string()).optional(),
   characters: z.array(z.string()).optional(),
+  /** The project the characters are taken from; left out, the project of the job. */
+  characterProject: z.string().optional(),
   project: z.string().optional(),
   /** Runs the job in a new project: `true` keeps the name Flow gives it, a string names it. Not with `project`. */
   newProject: z.union([z.literal(true), z.string().min(1)]).optional(),
@@ -49,8 +51,44 @@ export const MediaDownloadRequest = z.object({
 });
 export type MediaDownloadRequest = z.infer<typeof MediaDownloadRequest>;
 
-/** What the queue runs: a generation or the download of a media already in Flow. */
-export const QueueRequest = z.union([JobRequest, MediaDownloadRequest]);
+/**
+ * Creates a Flow character, from a description, a file or a project image, or changes an existing one, by name.
+ * Every other field applies to both.
+ */
+export const CharacterRequest = z.object({
+  type: z.literal("character"),
+  /** The name of the new character, or of the character to change. */
+  name: z.string().min(1),
+  /** Generates the portrait from this description. */
+  description: z.string().min(1).optional(),
+  /** Uploads this file as the portrait. */
+  image: z.string().optional(),
+  /** Uses the project image with this exact title as the portrait. */
+  fromMedia: z.string().min(1).optional(),
+  /** Image model of the generations; left out, the one Flow has selected. */
+  model: z.string().optional(),
+  /** A change to the current portrait, which becomes the character's portrait. */
+  change: z.string().min(1).optional(),
+  /** Generates the body from this description, or changes the body when there is one. */
+  body: z.string().min(1).optional(),
+  /** Flow's "Character info": how the character acts, which Flow's agent uses to write scenes. */
+  info: z.string().optional(),
+  /** A voice of Flow's list, or a custom voice of the project. */
+  voice: z.string().min(1).optional(),
+  /**
+   * A sample line and a performance style: either makes a custom voice from `voice`, saved in the project as
+   * "<voice> custom", and gives it to the character.
+   */
+  voiceLine: z.string().min(1).max(120).optional(),
+  voiceStyle: z.string().min(1).optional(),
+  project: z.string().optional(),
+  newProject: z.union([z.literal(true), z.string().min(1)]).optional(),
+  outDir: z.string().optional(),
+});
+export type CharacterRequest = z.infer<typeof CharacterRequest>;
+
+/** What the queue runs: a generation, the download of a media already in Flow or a character. */
+export const QueueRequest = z.union([JobRequest, MediaDownloadRequest, CharacterRequest]);
 export type QueueRequest = z.infer<typeof QueueRequest>;
 
 export const JobStatus = z.enum([
@@ -123,6 +161,14 @@ export const MediaList = z.object({
   media: z.array(MediaInfo),
 });
 export type MediaList = z.infer<typeof MediaList>;
+
+export const CharacterList = z.object({
+  project: z.object({ id: z.string(), name: z.string() }),
+  /** True when the list had to wait for a running job to finish. */
+  queued: z.boolean(),
+  characters: z.array(z.object({ name: z.string() })),
+});
+export type CharacterList = z.infer<typeof CharacterList>;
 
 /** Google Flow credits left on the account, as shown in Flow's account panel. */
 export const FlowBalance = z.object({

@@ -11,7 +11,12 @@ import { FlowPilotError } from "../core/errors.js";
 import type { Logger } from "../core/logger.js";
 import type { JobStore } from "../core/jobs.js";
 import type { JobQueue } from "../core/queue.js";
-import { JobRequest, MediaDownloadRequest, type UpdateInfo } from "../core/schemas.js";
+import {
+  CharacterRequest,
+  JobRequest,
+  MediaDownloadRequest,
+  type UpdateInfo,
+} from "../core/schemas.js";
 import { isAuthorized } from "./auth.js";
 
 export interface HttpDeps {
@@ -208,6 +213,34 @@ export function createHttpServer(deps: HttpDeps): http.Server {
       const body = MediaDownloadRequest.omit({ type: true }).parse(await readJson(req));
       const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
       return send(res, 201, queue.enqueue({ ...body, type: "download", outDir }));
+    }
+    if (is("POST", 1, "characters")) {
+      const body = CharacterRequest.omit({ type: true }).parse(await readJson(req));
+      const sources = [body.description, body.image, body.fromMedia].filter(
+        (s) => s !== undefined,
+      ).length;
+      if (sources > 1) throw badRequest(t("server.http.characterOneSource"));
+      if (body.project !== undefined && body.newProject !== undefined) {
+        throw badRequest(t("server.http.projectAndNewProject"));
+      }
+      if (sources === 0 && body.newProject !== undefined) {
+        throw badRequest(t("server.http.characterNewProject"));
+      }
+      const changes = [body.change, body.body, body.info, body.voice];
+      if (sources === 0 && changes.every((c) => c === undefined)) {
+        throw badRequest(t("server.http.characterNothing"));
+      }
+      if ((body.voiceLine !== undefined || body.voiceStyle !== undefined) && !body.voice) {
+        throw badRequest(t("server.http.characterVoiceLine"));
+      }
+      const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
+      return send(res, 201, queue.enqueue({ ...body, type: "character", outDir }));
+    }
+    if (is("GET", 1, "characters")) {
+      // The list drives the Flow page, so it waits for a running job and says so.
+      const project = url.searchParams.get("project") ?? undefined;
+      const { value, queued } = await queue.exclusive(() => driver.listCharacters(project));
+      return send(res, 200, { ...value, queued });
     }
     if (is("GET", 1, "credits")) {
       const cfg = loadConfig(deps.configDir);

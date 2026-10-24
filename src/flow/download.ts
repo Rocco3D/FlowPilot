@@ -23,6 +23,8 @@ import {
 export interface DownloadedResult {
   path: string;
   mediaId?: string;
+  /** The best quality never arrived and the original was downloaded instead. */
+  original?: boolean;
 }
 
 export const resultBaseName = (jobId: string, n: number) => `${jobId}-${n}`;
@@ -116,8 +118,11 @@ async function saveTier(
     throw new FlowPilotError("download_failed", "flow.download.noSource");
   }
   const target = items.nth(choice.index);
+  const label = ((await target.textContent()) ?? "").trim();
   const [download] = await Promise.all([
-    page.waitForEvent("download", { timeout: 180000 }),
+    page.waitForEvent("download", { timeout: 180000 }).catch(() => {
+      throw new FlowPilotError("download_timeout", "flow.download.timeout", { quality: label });
+    }),
     // Flow ignores a mouse click on the upscaled items; the keyboard selects every item.
     target.focus().then(() => page.keyboard.press("Enter")),
   ]);
@@ -177,7 +182,7 @@ export async function downloadResult(
       throw new FlowPilotError("viewer_not_opened", "flow.download.viewerNotOpened");
     }
     const file = await saveFromViewer(page, basePath, options.upscale);
-    return { path: file.path, mediaId };
+    return { path: file.path, mediaId, ...(file.original ? { original: true } : {}) };
   } finally {
     await leaveViewer(page);
   }
@@ -192,7 +197,7 @@ export async function downloadMedia(
   project: { id: string; name: string },
   mediaId: string,
   options: { upscale: Upscale | undefined; outDir: string },
-): Promise<{ path: string; type: JobType }> {
+): Promise<{ path: string; type: JobType; original?: boolean }> {
   await page.goto(mediaUrl(project.id, mediaId), { waitUntil: "domcontentloaded" });
   try {
     if (!(await viewerShown(page))) {
@@ -220,12 +225,16 @@ const viewerShown = (page: Page) =>
       () => false,
     );
 
-/** Saves the media open in the viewer from its "Download media" button, at the best tier allowed. */
+/**
+ * Saves the media open in the viewer from its "Download media" button, at the best tier allowed. When the best tier
+ * of the default never arrives, the original is downloaded instead and `original` says so: Flow offers an upscale it
+ * never delivers for the images saved from a character's history.
+ */
 async function saveFromViewer(
   page: Page,
   basePath: string,
   upscale: Upscale | undefined,
-): Promise<{ path: string; type: JobType }> {
+): Promise<{ path: string; type: JobType; original?: boolean }> {
   const direct = page.waitForEvent("download", { timeout: 15000 });
   direct.catch(() => undefined);
   await clickRobust(selectors.downloadMediaButton.locate(page).first());
@@ -240,8 +249,24 @@ async function saveFromViewer(
     // A video's tiers are named by height (720p, 1080p), an image's by size (1K, 2K).
     const video = (await tierItem(page, VIDEO_TIER_RE).count()) > 0;
     const type: JobType = video ? "video" : "image";
-    const file = await saveTier(page, upscale, basePath, type);
-    return { path: assertSaved(file), type };
+    try {
+      const file = await saveTier(page, upscale, basePath, type);
+      return { path: assertSaved(file), type };
+    } catch (error) {
+      if (
+        !(error instanceof FlowPilotError) ||
+        error.code !== "download_timeout" ||
+        upscale !== undefined ||
+        TIER_RE.original.test(String(error.params?.quality))
+      ) {
+        throw error;
+      }
+    }
+    await dismissOverlays(page);
+    await clickRobust(selectors.downloadMediaButton.locate(page).first());
+    await tierItem(page, TIER_ITEM_RE).first().waitFor({ state: "visible", timeout: 5000 });
+    const file = await saveTier(page, "original", basePath, type);
+    return { path: assertSaved(file), type, original: true };
   }
   const download = await direct.catch(() => {
     throw new FlowPilotError("download_failed", "flow.download.noSource");

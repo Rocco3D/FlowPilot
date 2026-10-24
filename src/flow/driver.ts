@@ -41,9 +41,14 @@ export interface FlowDriver {
   listMedia(
     project?: string,
   ): Promise<{ project: { id: string; name: string }; media: MediaInfo[] }>;
+  /** Lists the characters of a project (by id or name; the most recent one when left out). */
+  listCharacters(
+    project?: string,
+  ): Promise<{ project: { id: string; name: string }; characters: { name: string }[] }>;
   /**
    * Runs one job to completion and returns the downloaded files, the credits spent and, when
-   * Flow shows it, the account balance left afterwards. A download job only downloads a media already in Flow.
+   * Flow shows it, the account balance left afterwards. A download job only downloads a media already in Flow; a
+   * character job creates or changes a character and downloads its images.
    */
   run(
     job: Job,

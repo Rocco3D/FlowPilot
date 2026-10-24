@@ -1,4 +1,4 @@
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { FlowPilotError } from "../core/errors.js";
 import { clickRobust } from "./overlays.js";
 import { selectors } from "./selectors.js";
@@ -8,9 +8,12 @@ export function splitPrompt(text: string): string[] {
   return text.split(/\r?\n/);
 }
 
-/** Replaces the prompt box content with `text`, using Shift+Enter between lines. */
-export async function fillPrompt(page: Page, text: string): Promise<void> {
-  const box = selectors.promptBox.locate(page).first();
+/** Replaces the content of the prompt box, or of `box`, with `text`, using Shift+Enter between lines. */
+export async function fillPrompt(
+  page: Page,
+  text: string,
+  box: Locator = selectors.promptBox.locate(page).first(),
+): Promise<void> {
   // A click on the box can time out (verified live); focusing the element directly works.
   await clickRobust(box).catch(() => undefined);
   await box.evaluate((el) => (el as HTMLElement).focus());

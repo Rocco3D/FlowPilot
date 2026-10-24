@@ -19,6 +19,7 @@ interface GenerateOpts extends JsonOpt {
   endFrame?: string;
   ingredient?: string[];
   character?: string[];
+  characterProject?: string;
   project?: string;
   newProject?: true | string;
   out?: string;
@@ -71,6 +72,7 @@ function buildRequest(type: JobType, opts: GenerateOpts): JobRequestInput {
     endFrame: video ? absolute(opts.endFrame) : undefined,
     ingredients: opts.ingredient?.map((p) => path.resolve(p)),
     characters: opts.character,
+    characterProject: opts.characterProject,
     project: opts.project,
     newProject: opts.newProject,
     outDir: absolute(opts.out),
@@ -85,9 +87,9 @@ function buildRequest(type: JobType, opts: GenerateOpts): JobRequestInput {
  * In a terminal, a job with neither --project nor --new-project asks whether to continue the most recent project or
  * start a new one. Enter continues, as a script without a terminal does.
  */
-async function askProject(
+export async function askProject(
   client: Awaited<ReturnType<typeof connect>>,
-  opts: GenerateOpts,
+  opts: Pick<GenerateOpts, "project" | "newProject">,
 ): Promise<true | string | undefined> {
   if (opts.project !== undefined || opts.newProject !== undefined) return undefined;
   if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
@@ -155,6 +157,7 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
   cmd
     .option("--ingredient <paths...>", t("cli.generate.ingredientOption"))
     .option("--character <names...>", t("cli.generate.characterOption"))
+    .option("--character-project <name>", t("cli.generate.characterProjectOption"))
     .option("--project <name>", t("cli.generate.projectOption"))
     .option("--new-project [name]", t("cli.generate.newProjectOption"))
     .option("--out <dir>", t("cli.generate.outOption"))
@@ -180,7 +183,7 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
 }
 
 /** Waits for the job, then prints its files, or fails with its error. */
-async function finishJob(
+export async function finishJob(
   client: Awaited<ReturnType<typeof connect>>,
   job: Job,
   opts: JsonOpt,

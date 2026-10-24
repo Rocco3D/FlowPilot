@@ -64,6 +64,24 @@ export default {
   "download.noSource": "Non riesco a trovare il file multimediale di un risultato.",
   "download.fileMissing": "Il file scaricato {path} manca o è vuoto.",
   "download.mediaNotFound": "Flow non mostra nessun media con id {id} nel progetto {project}.",
+  "download.timeout": "Flow non ha consegnato il download ({quality}) entro 3 minuti.",
+  "download.originalInstead":
+    "Flow non ha mai consegnato la qualità migliore di questi file, quindi sono stati scaricati come originali: {files}.",
+  "character.notOpened": "Flow non ha aperto l'editor del personaggio.",
+  "character.noImage": "Flow non ha dato un'immagine al nuovo personaggio.",
+  "character.versionNotShown":
+    "Flow non ha mostrato la nuova versione dell'immagine del personaggio.",
+  "character.notSaved": "Flow non elenca il personaggio {name} nel progetto dopo averlo salvato.",
+  "character.ambiguous":
+    "Il progetto ha più di un personaggio di nome {name}: rinominane uno in Flow.",
+  "character.mediaNotFound": "Il progetto non ha nessuna immagine intitolata {title}.",
+  "character.mediaAmbiguous":
+    "Il progetto ha più di un'immagine intitolata {title}: scarica quella che vuoi e usala come immagine da caricare.",
+  "character.voiceDialogNotOpen": 'La finestra di Flow "Select a voice" non si è aperta.',
+  "character.voiceNotFound": "Flow non offre nessuna voce di nome {voice}.",
+  "character.voiceNotSaved":
+    "Flow non ha permesso a FlowPilot di salvare la voce personalizzata fatta da {voice}.",
+  "character.voiceNotSet": "Flow non mostra la voce {voice} sul personaggio.",
   "balance.unreadable":
     "Non riesco a leggere il saldo dei crediti dal pannello dell'account di Flow.",
   "driver.notSignedIn":

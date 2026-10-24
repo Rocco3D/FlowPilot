@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Client, resolvePort } from "../cli/client.js";
 import { ensureServiceRunning } from "../cli/service-control.js";
 import { FlowPilotError } from "../core/errors.js";
-import { JobRequest, Upscale, type Job } from "../core/schemas.js";
+import { CharacterRequest, JobRequest, Upscale, type Job } from "../core/schemas.js";
 
 const { version } = createRequire(import.meta.url)("../../package.json") as { version: string };
 
@@ -208,6 +208,52 @@ export function createMcpServer(
       wait: z.boolean().default(true),
     },
     async ({ wait, ...req }) => finish(await client.downloadMedia(req), wait),
+  );
+
+  const characterShape = {
+    ...CharacterRequest.omit({ type: true }).shape,
+    wait: z.boolean().default(true),
+  };
+  const CHARACTER =
+    "On the owner's plan (Google AI Pro) characters cost 0 credits (measured October 2026); Flow shows no cost " +
+    "for them, and the job records what the Flow balance says it spent. A generated portrait or body is always " +
+    "16:9. `change` edits the current portrait, `body` generates the body or edits it, `info` is Flow's " +
+    "Character info (how the character acts, used by Flow's agent), `voice` is a voice of Flow's list or a custom " +
+    "voice of the project; voiceLine (at most 120 characters) or voiceStyle make a custom voice from `voice`, " +
+    'saved as "<voice> custom". The job downloads the portrait and the body, and the character is then used ' +
+    "by name with `characters` in generate_image and generate_video.";
+  tool(
+    "create_character",
+    "Create a Google Flow character from exactly one of `description` (a generated portrait), `image` (a file " +
+      "path) or `fromMedia` (the exact title of an image of the project, from list_media); the file or image " +
+      `becomes the portrait as it is. ${CHARACTER} ${PROJECT} ${WAIT}`,
+    characterShape,
+    async ({ wait, ...req }) => finish(await client.createCharacter(req), wait),
+  );
+  tool(
+    "update_character",
+    "Change an existing Google Flow character, found by its exact `name` in `project` (left out, the most recent " +
+      `project): pass at least one of change, body, info and voice. ${CHARACTER} It writes to the user's ` +
+      `character: ask the user first. ${WAIT}`,
+    {
+      ...CharacterRequest.omit({
+        type: true,
+        description: true,
+        image: true,
+        fromMedia: true,
+        newProject: true,
+      }).shape,
+      wait: z.boolean().default(true),
+    },
+    async ({ wait, ...req }) => finish(await client.createCharacter(req), wait),
+  );
+  tool(
+    "list_characters",
+    "List the characters of a Google Flow project, by name. `project` is a project name or id; left out, the most " +
+      "recent project. It spends no credits. When a job is running, the list waits for it to finish and `queued` " +
+      "is true.",
+    { project: z.string().optional() },
+    ({ project }) => client.listCharacters(project),
   );
 
   const idShape = { id: z.string() };

@@ -8,4 +8,10 @@ export default {
   "http.valueRequired": 'Il corpo della richiesta deve essere {"value": string}',
   "http.projectAndNewProject": "Usa solo uno fra project e newProject",
   "http.confirmRequired": `L'eliminazione non si può annullare: invia {"confirm": true}`,
+  "http.characterOneSource": "Usa solo uno fra description, image e fromMedia",
+  "http.characterNewProject":
+    "newProject va solo con un personaggio nuovo (description, image o fromMedia)",
+  "http.characterNothing":
+    "Indica cosa fare: description, image o fromMedia per un personaggio nuovo, oppure change, body, info o voice per uno esistente",
+  "http.characterVoiceLine": "voiceLine e voiceStyle richiedono voice, la voce da cui partono",
 } as const;

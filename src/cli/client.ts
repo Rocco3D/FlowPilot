@@ -4,6 +4,8 @@ import { loadConfig, type Config } from "../core/config.js";
 import { FlowPilotError } from "../core/errors.js";
 import { configDir } from "../core/paths.js";
 import type {
+  CharacterList,
+  CharacterRequest,
   FlowBalance,
   Job,
   JobRequestInput,
@@ -31,7 +33,7 @@ export interface Credits {
 const DEFAULT_TIMEOUT_MS = 60_000;
 /** Requests that drive the browser (doctor, selftest, models) and file downloads take longer. */
 const LONG_TIMEOUT_MS = 300_000;
-/** The media list waits for a running job, and a video job can take up to 30 minutes. */
+/** The media and character lists wait for a running job, and a video job can take up to 30 minutes. */
 const MEDIA_LIST_TIMEOUT_MS = 45 * 60_000;
 
 export interface ClientOptions {
@@ -143,6 +145,15 @@ export class Client {
     );
   downloadMedia = (req: Omit<MediaDownloadRequest, "type">) =>
     this.json<Job>("POST", "/media/download", req);
+  createCharacter = (req: Omit<CharacterRequest, "type">) =>
+    this.json<Job>("POST", "/characters", req);
+  listCharacters = (project?: string) =>
+    this.json<CharacterList>(
+      "GET",
+      project === undefined ? "/characters" : `/characters?project=${encodeURIComponent(project)}`,
+      undefined,
+      MEDIA_LIST_TIMEOUT_MS,
+    );
   credits = () => this.json<Credits>("GET", "/credits");
   getConfig = () => this.json<Config>("GET", "/config");
   setConfig = (key: string, value: string) =>

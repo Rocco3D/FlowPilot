@@ -67,6 +67,27 @@ export default {
   "generate.endFrameOption": "Path of the end frame image",
   "generate.ingredientOption": "Paths of ingredient images",
   "generate.characterOption": "Character names",
+  "generate.characterProjectOption":
+    "Project the characters are taken from; left out, the project of the job",
+  "character.description":
+    "Create a Flow character, or change an existing one, and download its images",
+  "character.nameArgument": "Name of the new character, or of the character to change",
+  "character.descriptionOption": "Generate the portrait from this description",
+  "character.imageOption": "Use this image file as the portrait, as it is",
+  "character.fromMediaOption":
+    "Use the project image with this exact title as the portrait, as it is",
+  "character.modelOption": "Image model of the generations",
+  "character.changeOption":
+    "Change the current portrait as described; the result becomes the portrait",
+  "character.bodyOption": "Generate the body from this description, or change the body",
+  "character.infoOption": "Character info: how the character acts, used by Flow's agent",
+  "character.voiceOption": "Voice from Flow's list, or a custom voice of the project",
+  "character.voiceLineOption":
+    "Sample line (at most 120 characters) of a custom voice made from --voice",
+  "character.voiceStyleOption": "Performance style of a custom voice made from --voice",
+  "characters.description": "List the characters of a Flow project",
+  "characters.projectOption": "Flow project name; left out, the most recent project",
+  "characters.empty": "The project {project} has no characters.",
   "generate.projectOption": "Flow project name",
   "generate.newProjectOption":
     "Run the job in a new Flow project, named as given or as Flow names it",

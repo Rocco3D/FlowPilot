@@ -72,10 +72,18 @@ export const VIDEO_TIER_RE = /\b\d{3,4}p\b/;
 export const VIDEO_EXT_RE = /^\.(mp4|mov|webm)$/i;
 /** Thumbnails of the viewer's navigation rail: Flow renders only those around the media open. */
 export const RAIL_THUMBNAIL_CSS = "flow-navigation-rail-thumbnail button";
-/** A media of the project grid, to open the viewer from. */
-export const GRID_MEDIA_CSS = "flow-grid-tile-container img";
+/** A media of the project grid, to open the viewer from; a character's tile opens its editor instead. */
+export const GRID_MEDIA_CSS = "flow-grid-tile-container:not(:has(flow-character-tile)) img";
 export const mediaUrl = (projectId: string, mediaId: string) =>
   `https://flow.google.com/project/${projectId}/edit/${mediaId}?hl=en`;
+export const projectUrl = (projectId: string) =>
+  `https://flow.google.com/project/${projectId}?hl=en`;
+export const CHARACTER_PATH_RE = /\/character\/([0-9a-f-]+)/i;
+/** The page "New character" of a project, or the editor of one of its characters. */
+export const characterUrl = (projectId: string, characterId?: string) =>
+  `https://flow.google.com/project/${projectId}/character${characterId ? `/${characterId}` : ""}?hl=en`;
+/** Progress of a generation in the character pages, e.g. "47%". */
+export const PROGRESS_RE = /^\d{1,3}%$/;
 
 export const SETTINGS_TRIGGER_LABEL = "Settings trigger";
 
@@ -293,6 +301,95 @@ export const selectors = {
     describe: 'Account panel button "Close account panel"',
     locate: (page) => page.getByRole("button", { name: "Close account panel", exact: true }),
   },
+  charactersFilter: {
+    describe: 'Project sidebar button "Characters"; without characters it opens "New character"',
+    locate: (page) =>
+      page.locator("button").filter({ hasText: /^\s*accessibility_new\s*Characters\s*$/ }),
+  },
+  allMediaFilter: {
+    describe: 'Project sidebar button "All media"',
+    locate: (page) => page.locator("button").filter({ hasText: /^\s*dashboard\s*All media\s*$/ }),
+  },
+  characterTiles: {
+    describe:
+      "Grid tiles of the project's characters (flow-character-tile), named after the character",
+    locate: (page) => page.locator("flow-grid-tile-container:has(flow-character-tile)"),
+  },
+  characterDescription: {
+    describe: 'Field "Describe your character…" of the page "New character"',
+    locate: (page) =>
+      page.locator('flow-character-prompt-box div.ProseMirror[contenteditable="true"]'),
+  },
+  characterUpload: {
+    describe: 'Button "Upload" of the page "New character"',
+    locate: (page) =>
+      page.locator(".create-character-footer button").filter({ hasText: /Upload\s*$/ }),
+  },
+  characterFromProject: {
+    describe: 'Button "Add from project" of the page "New character"',
+    locate: (page) =>
+      page.locator(".create-character-footer button").filter({ hasText: /Add from project\s*$/ }),
+  },
+  characterModelButton: {
+    describe: 'Model button "Select model family" of the character pages',
+    locate: (page) => page.locator('button[aria-label="Select model family"]'),
+  },
+  mediaPicker: {
+    describe: 'Dialog "Select media" opened by "Add from project"',
+    locate: (page) => page.getByRole("dialog").filter({ hasText: /select media/i }),
+  },
+  characterImage: {
+    describe: 'Image "Generated character image" of the character editor (the version shown)',
+    locate: (page) => page.locator('img[alt="Generated character image"]'),
+  },
+  characterHistory: {
+    describe:
+      "Versions in the character editor history (flow-editor-history-step-image), oldest first",
+    locate: (page) => page.locator("flow-editor-history-step-image img[data-media-id]"),
+  },
+  characterName: {
+    describe: 'Character editor field "Character name"',
+    locate: (page) => page.locator('input[aria-label="Character name"]'),
+  },
+  characterInfo: {
+    describe: 'Character editor field "Character info" (textarea "Character personality")',
+    locate: (page) => page.locator('textarea[aria-label="Character personality"]'),
+  },
+  characterChange: {
+    describe: 'Character editor field "What do you want to change?"',
+    locate: (page) =>
+      page.locator(
+        '[role=textbox][contenteditable="true"][aria-label="What do you want to change?"]',
+      ),
+  },
+  characterBodyDescription: {
+    describe: 'Character editor field "Describe body and outfit…", shown by "Create body"',
+    locate: (page) =>
+      page.locator(
+        '[role=textbox][contenteditable="true"][aria-label^="Describe body and outfit"]',
+      ),
+  },
+  createBodyButton: {
+    describe: 'Character editor button "Create body", shown while the character has no body',
+    locate: (page) => page.locator("main button").filter({ hasText: /Create body\s*$/ }),
+  },
+  downloadImageButton: {
+    describe: 'Character editor button "Download image" (the version shown, as it is)',
+    locate: (page) => page.locator('button[aria-label="Download image"]'),
+  },
+  characterDone: {
+    describe: 'Character editor button "Done", which saves and goes back to the project',
+    locate: (page) => page.locator("main button").filter({ hasText: /^\s*Done\s*$/ }),
+  },
+  voiceButton: {
+    describe:
+      'Character editor voice button (flow-character-voice-button): "Select a voice" or the voice',
+    locate: (page) => page.locator("flow-character-voice-button"),
+  },
+  voiceDialog: {
+    describe: 'Dialog "Select a voice"',
+    locate: (page) => page.getByRole("dialog").filter({ hasText: /select a voice/i }),
+  },
 } satisfies Record<string, SelectorDef>;
 
 /** Selectors that must exist on an open project page (popover closed). */
@@ -362,6 +459,45 @@ export const framePanelConfirm = (page: Page) =>
   panelOf(page).getByRole("button", { name: /add to prompt/i });
 export const framePanelClose = (page: Page) =>
   panelOf(page).getByRole("button", { name: "Close", exact: true });
+/** Project picker of the ingredients panel; Flow ignores a click on its options, the keyboard picks them. */
+export const framePanelProject = (page: Page) =>
+  panelOf(page).locator('mat-select[aria-label="Select project"]');
+/** Tab "Portrait" or "Body" of the character editor. */
+export const characterTab = (page: Page, name: "Portrait" | "Body") =>
+  page.locator("main button").filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) });
+/** A generation in progress in the character pages. */
+export const characterProgress = (page: Page) => page.locator("main").getByText(PROGRESS_RE);
+/** The grid tile of the character with this exact name. */
+export const characterTile = (page: Page, name: string) =>
+  page.locator(
+    `flow-grid-tile-container:has(flow-character-tile)[aria-label=${JSON.stringify(name)}]`,
+  );
+/** Option of the "Select media" dialog whose title is exactly `title`. */
+export const mediaPickerOption = (page: Page, title: string) =>
+  page
+    .getByRole("dialog")
+    .filter({ hasText: /select media/i })
+    .getByRole("option")
+    .filter({
+      has: page.locator(".asset-title", { hasText: new RegExp(`^\\s*${escapeRe(title)}\\s*$`) }),
+    });
+/** Voice of the "Select a voice" dialog whose name is exactly `name`, ignoring case. */
+export const voiceOption = (page: Page, name: string) =>
+  page
+    .getByRole("dialog")
+    .filter({ hasText: /select a voice/i })
+    .getByRole("option")
+    .filter({
+      has: page.locator("span", { hasText: new RegExp(`^\\s*${escapeRe(name)}\\s*$`, "i") }),
+    });
+/** Button of the "Select a voice" dialog, by its text. */
+export const voiceDialogButton = (page: Page, text: RegExp) =>
+  page
+    .getByRole("dialog")
+    .filter({ hasText: /select a voice/i })
+    .locator("button")
+    .filter({ hasText: text });
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Asset option of the frame picker whose name starts with an uploaded file's base name. */
 export const framePanelAsset = (page: Page, basename: string) =>
   panelOf(page).getByRole("option", {

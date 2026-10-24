@@ -5,6 +5,7 @@ import { FlowPilotError } from "../core/errors.js";
 import type { Logger } from "../core/logger.js";
 import type { JobRequest } from "../core/schemas.js";
 import { clickRobust, dismissOverlays } from "./overlays.js";
+import { optionNotAvailable } from "./settings-apply.js";
 import {
   assetForFile,
   assetOption,
@@ -13,6 +14,7 @@ import {
   framePanelAsset,
   framePanelClose,
   framePanelConfirm,
+  framePanelProject,
   framePanelSearch,
   framePanelTab,
   framePanelUpload,
@@ -20,13 +22,18 @@ import {
 } from "./selectors.js";
 
 type Slot = "Start" | "End";
-type RefInput = Pick<JobRequest, "type" | "startFrame" | "endFrame" | "ingredients" | "characters">;
+type RefInput = Pick<
+  JobRequest,
+  "type" | "startFrame" | "endFrame" | "ingredients" | "characters" | "characterProject"
+>;
 
 export interface ReferencePlan {
   frames: { slot: Slot; file: string }[];
   /** Files uploaded through the ingredients button. */
   ingredients: string[];
   characters: string[];
+  /** The project the characters are taken from; left out, the open one. */
+  characterProject?: string;
 }
 
 const invalid = (key: string) => new FlowPilotError("invalid_input", key);
@@ -42,7 +49,12 @@ export function planReferences(request: RefInput): ReferencePlan {
   if (frames.length > 0 && (ingredients.length > 0 || characters.length > 0)) {
     throw invalid("flow.refs.framesExclusive");
   }
-  return { frames, ingredients, characters };
+  return {
+    frames,
+    ingredients,
+    characters,
+    ...(request.characterProject ? { characterProject: request.characterProject } : {}),
+  };
 }
 
 /** Number of new references the prompt area must show, given which frame slots were skipped. */
@@ -95,7 +107,7 @@ export interface UploadOptions {
 }
 
 /** Answers the rights dialog Flow shows after an upload, if it appears. */
-async function answerRights(page: Page, file: string, opts: UploadOptions): Promise<void> {
+export async function answerRights(page: Page, file: string, opts: UploadOptions): Promise<void> {
   const rights = selectors.rightsDialog.locate(page).first();
   const shown = await rights
     .waitFor({ state: "visible", timeout: 10_000 })
@@ -272,8 +284,44 @@ async function addIngredient(page: Page, file: string, opts: UploadOptions): Pro
   await uploadAndConfirm(page, dialog, file, opts);
 }
 
+/** Shows the assets of another project in the open panel, choosing it with the keyboard. */
+async function pickPanelProject(page: Page, project: string): Promise<void> {
+  const select = framePanelProject(page).first();
+  const options = page.locator("mat-option:visible");
+  const opened = () =>
+    options
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  await clickRobust(select);
+  if (!(await opened())) {
+    await select.focus();
+    await page.keyboard.press("Space");
+    await opened();
+  }
+  const names = (await options.allTextContents()).map((n) => n.trim());
+  const wanted = project.trim().toLowerCase();
+  const index = names.findIndex((n) => n.toLowerCase() === wanted);
+  if (index < 0) {
+    await page.keyboard.press("Escape");
+    throw new FlowPilotError("project_not_found", "flow.nav.projectNotFound", { project });
+  }
+  await page.keyboard.press("Home");
+  for (let i = 0; i < index; i += 1) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const shown = async () => ((await select.textContent()) ?? "").trim().toLowerCase() === wanted;
+  for (let i = 0; i < 10 && !(await shown()); i += 1) await page.waitForTimeout(500);
+  if (!(await shown())) {
+    throw new FlowPilotError("project_not_found", "flow.nav.projectNotFound", { project });
+  }
+  await page.waitForTimeout(1000);
+}
+
 /** Picks a saved character in the panel: Characters tab, search by name, exact match preferred. */
-async function addCharacterInPanel(page: Page, name: string): Promise<void> {
+async function addCharacterInPanel(page: Page, name: string, project?: string): Promise<void> {
   const notFound = () =>
     new FlowPilotError("character_not_found", "flow.refs.characterNotFound", { name });
   const chipsBefore = await selectors.ingredientChips.locate(page).count();
@@ -284,6 +332,7 @@ async function addCharacterInPanel(page: Page, name: string): Promise<void> {
   try {
     await clickRobust(framePanelTab(page, "Characters").first());
     await page.waitForTimeout(500);
+    if (project) await pickPanelProject(page, project);
     await framePanelSearch(page)
       .first()
       .fill(name)
@@ -325,7 +374,7 @@ async function addCharacterInPanel(page: Page, name: string): Promise<void> {
 }
 
 /** Picks a saved character: category filter, search by name, click the matching asset. */
-async function addCharacter(page: Page, name: string): Promise<void> {
+async function addCharacter(page: Page, name: string, project?: string): Promise<void> {
   await clickRobust(selectors.addIngredientsButton.locate(page));
   await framePanel(page)
     .or(selectors.mediaDialog.locate(page).first())
@@ -339,10 +388,15 @@ async function addCharacter(page: Page, name: string): Promise<void> {
       .isVisible()
       .catch(() => false)
   ) {
-    await addCharacterInPanel(page, name);
+    await addCharacterInPanel(page, name, project);
     return;
   }
   const d = await waitDialog(page);
+  if (project) {
+    // The add assets dialog shows the open project only.
+    await clickRobust(selectors.mediaDialogClose.locate(page)).catch(() => undefined);
+    throw optionNotAvailable("characterProject", project, []);
+  }
   await clickRobust(selectors.mediaDialogCategory.locate(page)).catch(() => undefined);
   const category = selectors.mediaDialogCategoryOptions
     .locate(page)
@@ -394,7 +448,7 @@ export async function attachReferences(
   for (const file of plan.ingredients) {
     await addIngredient(page, file, opts);
   }
-  for (const name of plan.characters) await addCharacter(page, name);
+  for (const name of plan.characters) await addCharacter(page, name, plan.characterProject);
 
   const expected = expectedNewReferences(plan, skipped);
   let found = 0;

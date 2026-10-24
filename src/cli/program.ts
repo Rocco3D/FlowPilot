@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { Command, CommanderError } from "commander";
 import { FlowPilotError } from "../core/errors.js";
 import { t } from "../i18n/index.js";
+import { registerCharacters } from "./commands/characters.js";
 import { registerConfig } from "./commands/config.js";
 import { registerGenerate } from "./commands/generate.js";
 import { registerInfo } from "./commands/info.js";
@@ -24,6 +25,7 @@ export function buildProgram(ctx: Ctx = { pollMs: 2000 }): Command {
     .exitOverride();
   registerInfo(program);
   registerGenerate(program, ctx);
+  registerCharacters(program, ctx);
   registerJobs(program);
   registerConfig(program);
   registerService(program, ctx);

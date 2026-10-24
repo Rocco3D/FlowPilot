@@ -75,6 +75,15 @@ export class FakeDriver implements FlowDriver {
     });
   }
 
+  listCharacters(
+    project?: string,
+  ): Promise<{ project: { id: string; name: string }; characters: { name: string }[] }> {
+    return Promise.resolve({
+      project: { id: "fake-project", name: project ?? "Fake project" },
+      characters: [{ name: "Fake hero" }],
+    });
+  }
+
   async run(
     job: Job,
     onProgress?: (status: JobStatus) => void,
@@ -89,6 +98,10 @@ export class FakeDriver implements FlowDriver {
     if (request.type === "download") {
       const path = `${request.outDir ?? "fake-out"}/fake-media-${request.mediaId}.png`;
       return { results: [{ path, type: "image", mediaId: request.mediaId }], credits: 0 };
+    }
+    if (request.type === "character") {
+      const path = `${request.outDir ?? "fake-out"}/fake-character-${request.name}-portrait.webp`;
+      return { results: [{ path, type: "image" }], credits: 0 };
     }
     const { type, outputs } = request;
     const ext = type === "video" ? "mp4" : "png";

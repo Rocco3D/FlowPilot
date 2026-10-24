@@ -137,7 +137,7 @@ export function classifyChunks(chunks: TextChunk[]): { code: string; key: string
   return classifyFailure((alerts.length > 0 ? alerts : usable).map((c) => c.text).join("\n"));
 }
 
-const readFailure = async (page: Page) =>
+export const readFailure = async (page: Page) =>
   classifyChunks(
     await page.evaluate(
       ({ excludedCss, alertCss }) => {
