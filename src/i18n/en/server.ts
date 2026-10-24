@@ -10,6 +10,8 @@ export default {
   "http.confirmRequired": 'Deleting cannot be undone: send {"confirm": true}',
   "http.extendNoUpscale": "An extension has no upscale: Flow exports the scene in one quality only",
   "http.addClipOneSource": "Use exactly one of media and file",
+  "http.sceneNothing": "Say what to change: trim, move, remove, title or ratio",
+  "http.sceneTrimNothing": "trim needs start or end, the seconds to cut",
   "http.characterOneSource": "Use only one of description, image and fromMedia",
   "http.characterNewProject":
     "newProject only goes with a new character (description, image or fromMedia)",

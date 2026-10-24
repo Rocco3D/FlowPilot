@@ -5,7 +5,13 @@ import { z } from "zod";
 import { Client, resolvePort } from "../cli/client.js";
 import { ensureServiceRunning } from "../cli/service-control.js";
 import { FlowPilotError } from "../core/errors.js";
-import { CharacterRequest, JobRequest, Upscale, type Job } from "../core/schemas.js";
+import {
+  CharacterRequest,
+  JobRequest,
+  SceneEditFields,
+  Upscale,
+  type Job,
+} from "../core/schemas.js";
 
 const { version } = createRequire(import.meta.url)("../../package.json") as { version: string };
 
@@ -252,6 +258,24 @@ export function createMcpServer(
       wait: z.boolean().default(true),
     },
     async ({ wait, ...req }) => finish(await client.addClip(req), wait),
+  );
+  tool(
+    "create_scene",
+    "Make a scene of one video already in a Google Flow project (`mediaId`, the video's id). It costs no " +
+      "credits. The job's `sceneId` is the scene, for add_clip, extend_video, edit_scene and download_media. " +
+      WAIT,
+    { mediaId: z.string(), project: z.string().optional(), wait: z.boolean().default(true) },
+    async ({ wait, ...req }) => finish(await client.createScene(req), wait),
+  );
+  tool(
+    "edit_scene",
+    "Change a scene of a Google Flow project (`sceneId`): `trim` cuts `start` and `end` seconds from clip " +
+      "`clip`, `move` moves clip `from` to position `to`, `remove` removes a clip, then `title` renames the scene " +
+      "and `ratio` sets it to 16:9 or 9:16. Clips are numbered from 1, as the scene is at each step, in this " +
+      "order. It costs no credits; it changes the user's scene, so do it only when the user asks. " +
+      WAIT,
+    { ...SceneEditFields.shape, wait: z.boolean().default(true) },
+    async ({ wait, ...req }) => finish(await client.editScene(req), wait),
   );
   tool(
     "continue_video",

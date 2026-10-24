@@ -18,6 +18,8 @@ import {
   ExtendFields,
   JobRequest,
   MediaDownloadRequest,
+  SceneEditFields,
+  SceneNewFields,
   type UpdateInfo,
   VideoEditFields,
 } from "../core/schemas.js";
@@ -238,6 +240,19 @@ export function createHttpServer(deps: HttpDeps): http.Server {
       }
       const outDir = body.outDir ?? loadConfig(deps.configDir).outputDir;
       return send(res, 201, queue.enqueue({ ...body, type: "add-clip", outDir }));
+    }
+    if (is("POST", 1, "scenes")) {
+      const body = SceneNewFields.parse(await readJson(req));
+      return send(res, 201, queue.enqueue({ ...body, type: "scene-new" }));
+    }
+    if (is("PATCH", 2, "scenes")) {
+      const body = SceneEditFields.omit({ sceneId: true }).parse(await readJson(req));
+      const changes = [body.trim, body.move, body.remove, body.title, body.ratio];
+      if (changes.every((c) => c === undefined)) throw badRequest(t("server.http.sceneNothing"));
+      if (body.trim && !body.trim.start && !body.trim.end) {
+        throw badRequest(t("server.http.sceneTrimNothing"));
+      }
+      return send(res, 201, queue.enqueue({ ...body, sceneId: b!, type: "scene-edit" }));
     }
     if (is("POST", 2, "media") && b === "continue") {
       const body = ContinueRequest.omit({ type: true, modelFromConfig: true }).parse(

@@ -10,6 +10,8 @@ export default {
   "http.confirmRequired": `L'eliminazione non si può annullare: invia {"confirm": true}`,
   "http.extendNoUpscale": "Un'estensione non ha upscale: Flow esporta la scena in una sola qualità",
   "http.addClipOneSource": "Usa esattamente uno fra media e file",
+  "http.sceneNothing": "Indica cosa cambiare: trim, move, remove, title o ratio",
+  "http.sceneTrimNothing": "trim vuole start o end, i secondi da togliere",
   "http.characterOneSource": "Usa solo uno fra description, image e fromMedia",
   "http.characterNewProject":
     "newProject va solo con un personaggio nuovo (description, image o fromMedia)",

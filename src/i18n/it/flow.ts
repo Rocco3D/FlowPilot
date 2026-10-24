@@ -86,6 +86,14 @@ export default {
   "edit.noThumbnail":
     'Flow non ha mostrato la miniatura del video, che lo distingue in "Select media".',
   "edit.wrongClip": "Flow ha selezionato una clip diversa dalla {n}: non è stato aggiunto niente.",
+  "edit.clipNotSelected": "Flow non ha selezionato la clip {n} della scena.",
+  "scene.notFound": "Flow non mostra nessuna scena con id {id} nel progetto {project}.",
+  "scene.noScale": "Non riesco a leggere la scala dei tempi della timeline della scena.",
+  "scene.trimTooLong": "La clip {n} dura {seconds} s: il taglio non ne lascerebbe niente.",
+  "scene.notTrimmed": "Flow non ha tagliato la clip {n} dei secondi richiesti.",
+  "scene.notMoved": "Flow non ha spostato la clip {from} in posizione {to}.",
+  "scene.notRemoved": "Flow non ha tolto la clip {n}.",
+  "scene.notSaved": "Flow non ha salvato le modifiche alla scena.",
   "character.notOpened": "Flow non ha aperto l'editor del personaggio.",
   "character.noImage": "Flow non ha dato un'immagine al nuovo personaggio.",
   "character.versionNotShown":

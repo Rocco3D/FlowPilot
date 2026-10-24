@@ -18,8 +18,10 @@ class FileDriver extends FakeDriver {
   }
 
   override run(job: Job): Promise<{ results: JobResult[]; credits: number }> {
-    fs.mkdirSync(job.request.outDir!, { recursive: true });
-    const file = path.join(job.request.outDir!, `${job.id}.png`);
+    // A scene job has no output folder; the jobs of these tests all have one.
+    const { outDir } = job.request as { outDir: string };
+    fs.mkdirSync(outDir, { recursive: true });
+    const file = path.join(outDir, `${job.id}.png`);
     fs.writeFileSync(file, "png-bytes");
     return Promise.resolve({ results: [{ path: file, type: "image" }], credits: 0 });
   }
@@ -190,7 +192,7 @@ describe("jobs", () => {
     expect(res.status).toBe(201);
     const created = (await res.json()) as Job;
     expect(created.request).toMatchObject({ outputs: 1 });
-    expect(created.request.outDir).toBe(path.join(dir, "out"));
+    expect((created.request as { outDir?: string }).outDir).toBe(path.join(dir, "out"));
     const done = await createDone();
     expect(done.results).toHaveLength(1);
     const list = (await (await call("GET", "/jobs")).json()) as Job[];

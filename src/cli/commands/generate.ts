@@ -235,14 +235,20 @@ export function registerGenerate(program: Command, ctx: Ctx): void {
 
 /**
  * What the retry of a failed job will cost: Flow's estimate recorded by the failed job when it got that far, else the
- * cost from the models; a download, a character or a clip added costs nothing, an edit or an extension has its own question.
+ * cost from the models; a download, a character or a change to a scene costs nothing, an edit or an extension has its own question.
  */
 async function retryCost(
   client: Awaited<ReturnType<typeof connect>>,
   id: string,
 ): Promise<[CostRange | undefined, string?]> {
   const { request, credits } = await client.getJob(id);
-  if (request.type === "download" || request.type === "character" || request.type === "add-clip") {
+  if (
+    request.type === "download" ||
+    request.type === "character" ||
+    request.type === "add-clip" ||
+    request.type === "scene-new" ||
+    request.type === "scene-edit"
+  ) {
     return [{ min: 0, max: 0 }];
   }
   if (request.type === "edit" || request.type === "extend") {

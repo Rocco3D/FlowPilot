@@ -21,6 +21,8 @@ import {
   type SessionStatus,
   type VideoEditRequest,
   type AddClipRequest,
+  type SceneEditRequest,
+  type SceneNewRequest,
 } from "../core/schemas.js";
 import { t } from "../i18n/index.js";
 import { readBalance } from "./balance.js";
@@ -72,6 +74,7 @@ import {
   pickReplacement,
   sameModel as sameModelName,
 } from "./settings-apply.js";
+import { editScene, readState, removeClip, waitSaved } from "./scenes.js";
 import { submitGeneration } from "./submit.js";
 import {
   EDIT_CREDITS,
@@ -251,6 +254,8 @@ export class RealFlowDriver implements FlowDriver {
       }
       if (request.type === "continue") return this.runContinue(job, request, onProgress, onSpend);
       if (request.type === "add-clip") return this.runAddClip(job, request, onProgress);
+      if (request.type === "scene-new") return this.runSceneNew(request);
+      if (request.type === "scene-edit") return this.runSceneEdit(request);
       return this.runJob(job, request, onProgress, onSpend);
     });
   }
@@ -540,6 +545,52 @@ export class RealFlowDriver implements FlowDriver {
       return { results, credits: 0, sceneId };
     } finally {
       await leaveViewer(page);
+      await leaveScene(page, project.id).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Makes a scene of one video. Flow makes a scene from a video's viewer only with a second clip: the video is added
+   * after itself, then the copy is removed.
+   */
+  private async runSceneNew(request: SceneNewRequest): Promise<FlowJobResult> {
+    const config = loadConfig();
+    const page = await this.session.page();
+    const project = await this.openExistingProject(page, request.project);
+    try {
+      const title = await openVideo(page, project, request.mediaId);
+      const video = { title, thumbnail: await viewerThumbnail(page) };
+      const sceneId = await addClip(
+        page,
+        { video },
+        {
+          acceptUploadRights: config.acceptUploadRights,
+          log: createLogger({ level: config.logLevel }),
+        },
+      );
+      await removeClip(page, 2);
+      await waitSaved(page, project.id, sceneId, await readState(page));
+      return { results: [], credits: 0, sceneId };
+    } finally {
+      await leaveViewer(page);
+      await leaveScene(page, project.id).catch(() => undefined);
+    }
+  }
+
+  /** Changes a scene: trims, moves and removes clips, sets its title and ratio. It costs nothing. */
+  private async runSceneEdit(request: SceneEditRequest): Promise<FlowJobResult> {
+    const page = await this.session.page();
+    const project = await this.openExistingProject(page, request.project);
+    try {
+      if (!(await openScene(page, project.id, request.sceneId))) {
+        throw new FlowPilotError("media_not_found", "flow.scene.notFound", {
+          id: request.sceneId,
+          project: project.name,
+        });
+      }
+      await editScene(page, project.id, request.sceneId, request);
+      return { results: [], credits: 0, sceneId: request.sceneId };
+    } finally {
       await leaveScene(page, project.id).catch(() => undefined);
     }
   }

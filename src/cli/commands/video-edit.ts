@@ -27,6 +27,19 @@ interface AddClipOpts extends JsonOpt {
   wait: boolean;
 }
 
+interface SceneOpts extends JsonOpt {
+  trim?: number;
+  start?: number;
+  end?: number;
+  move?: number;
+  to?: number;
+  remove?: number;
+  title?: string;
+  ratio?: "16:9" | "9:16";
+  project?: string;
+  wait: boolean;
+}
+
 interface ContinueOpts extends EditOpts {
   model?: string;
   ratio?: string;
@@ -138,6 +151,73 @@ export function registerVideoEdit(program: Command, ctx: Ctx): void {
         project: opts.project,
         outDir: absolute(opts.out),
         download: opts.download,
+      });
+      if (!opts.wait) {
+        show(opts, job, () => t("cli.generate.queued", { id: job.id }));
+        return;
+      }
+      await finishJob(client, job, opts, ctx);
+    });
+
+  program
+    .command("scene-new")
+    .description(t("cli.sceneNew.description"))
+    .argument("<id>", t("cli.sceneNew.idArgument"))
+    .option("--project <name>", t("cli.videoEdit.projectOption"))
+    .addOption(new Option("--wait", t("cli.generate.waitOption")).default(true))
+    .option("--no-wait", t("cli.generate.noWaitOption"))
+    .option("--json", t("cli.jsonOption"))
+    .action(
+      async (id: string, opts: JsonOpt & { project?: string; wait: boolean }, command: Command) => {
+        const client = await connect(command);
+        const job = await client.createScene({ mediaId: id, project: opts.project });
+        if (!opts.wait) {
+          show(opts, job, () => t("cli.generate.queued", { id: job.id }));
+          return;
+        }
+        await finishJob(client, job, opts, ctx);
+      },
+    );
+
+  program
+    .command("scene")
+    .description(t("cli.scene.description"))
+    .argument("<id>", t("cli.scene.idArgument"))
+    .option("--trim <n>", t("cli.scene.trimOption"), number)
+    .option("--start <seconds>", t("cli.scene.startOption"), number)
+    .option("--end <seconds>", t("cli.scene.endOption"), number)
+    .option("--move <n>", t("cli.scene.moveOption"), number)
+    .option("--to <n>", t("cli.scene.toOption"), number)
+    .option("--remove <n>", t("cli.scene.removeOption"), number)
+    .option("--title <text>", t("cli.scene.titleOption"))
+    .option("--ratio <ratio>", t("cli.scene.ratioOption"))
+    .option("--project <name>", t("cli.videoEdit.projectOption"))
+    .addOption(new Option("--wait", t("cli.generate.waitOption")).default(true))
+    .option("--no-wait", t("cli.generate.noWaitOption"))
+    .option("--json", t("cli.jsonOption"))
+    .action(async (id: string, opts: SceneOpts, command: Command) => {
+      if ((opts.move === undefined) !== (opts.to === undefined)) {
+        throw new FlowPilotError("invalid_scene", "cli.scene.moveTo");
+      }
+      if (opts.trim !== undefined && opts.start === undefined && opts.end === undefined) {
+        throw new FlowPilotError("invalid_scene", "cli.scene.trimSeconds");
+      }
+      if (opts.ratio !== undefined && opts.ratio !== "16:9" && opts.ratio !== "9:16") {
+        throw new FlowPilotError("invalid_scene", "cli.scene.ratio");
+      }
+      const client = await connect(command);
+      const job = await client.editScene({
+        sceneId: id,
+        project: opts.project,
+        ...(opts.trim !== undefined
+          ? { trim: { clip: opts.trim, start: opts.start, end: opts.end } }
+          : {}),
+        ...(opts.move !== undefined && opts.to !== undefined
+          ? { move: { from: opts.move, to: opts.to } }
+          : {}),
+        remove: opts.remove,
+        title: opts.title,
+        ratio: opts.ratio,
       });
       if (!opts.wait) {
         show(opts, job, () => t("cli.generate.queued", { id: job.id }));

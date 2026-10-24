@@ -16,6 +16,8 @@ import type {
   MediaList,
   ModelInfo,
   ProjectInfo,
+  SceneEditFields,
+  SceneNewFields,
   SelftestReport,
   SessionStatus,
   VideoEditFields,
@@ -149,6 +151,9 @@ export class Client {
   editVideo = (req: VideoEditFields) => this.json<Job>("POST", "/media/edit", req);
   extendVideo = (req: ExtendFields) => this.json<Job>("POST", "/media/extend", req);
   addClip = (req: AddClipFields) => this.json<Job>("POST", "/media/add-clip", req);
+  createScene = (req: SceneNewFields) => this.json<Job>("POST", "/scenes", req);
+  editScene = ({ sceneId, ...change }: SceneEditFields) =>
+    this.json<Job>("PATCH", `/scenes/${encodeURIComponent(sceneId)}`, change);
   continueVideo = (req: Omit<ContinueRequest, "type" | "modelFromConfig">) =>
     this.json<Job>("POST", "/media/continue", req);
   createCharacter = (req: Omit<CharacterRequest, "type">) =>

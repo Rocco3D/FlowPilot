@@ -103,7 +103,10 @@ export class FakeDriver implements FlowDriver {
       const path = `${request.outDir ?? "fake-out"}/fake-character-${request.name}-portrait.webp`;
       return { results: [{ path, type: "image" }], credits: 0 };
     }
-    if (request.type === "add-clip") return { results: [], credits: 0, sceneId: `${job.id}-scene` };
+    if (request.type === "add-clip" || request.type === "scene-new") {
+      return { results: [], credits: 0, sceneId: `${job.id}-scene` };
+    }
+    if (request.type === "scene-edit") return { results: [], credits: 0, sceneId: request.sceneId };
     if (request.type === "edit" || request.type === "extend" || request.type === "continue") {
       const path = `${request.outDir ?? "fake-out"}/${job.id}-1.mp4`;
       return { results: [{ path, type: "video", mediaId: `${job.id}-media-1` }], credits: 20 };

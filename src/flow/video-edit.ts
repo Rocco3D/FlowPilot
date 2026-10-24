@@ -169,7 +169,8 @@ export async function saveNewestVersion(
   throw new FlowPilotError("edit_not_saved", "flow.edit.notSaved");
 }
 
-const clips = (page: Page): Locator => page.locator(TIMELINE_CLIP_CSS);
+/** The clips of the timeline of the video or the scene open in the viewer, in order. */
+export const clips = (page: Page): Locator => page.locator(TIMELINE_CLIP_CSS);
 
 /**
  * Opens a scene of the project, or else the video with that id in the viewer. A scene shows its clips on the
@@ -207,12 +208,11 @@ export async function openScene(page: Page, projectId: string, id: string): Prom
 }
 
 /**
- * Selects clip `n` (from 1) of the timeline and opens its "+" menu ("Add clip", "Extend"). The timeline draws its
- * clips again while it loads their frames, and a click meanwhile lands on another clip: it waits for the frames, for
- * the clip to be selected and for its "+", which shows on the selected clip only.
+ * Waits for the timeline to draw the frames of every clip: it draws its clips again while it loads them, and a click
+ * meanwhile lands on another clip.
  */
-async function openClipMenu(page: Page, n: number): Promise<void> {
-  await page
+export const timelineReady = (page: Page) =>
+  page
     .waitForFunction(
       (css) =>
         [...document.querySelectorAll(css)].every((c) =>
@@ -221,9 +221,18 @@ async function openClipMenu(page: Page, n: number): Promise<void> {
       TIMELINE_CLIP_CSS,
       { timeout: 30000 },
     )
-    .catch(() => undefined);
-  const clip = clips(page).nth(n - 1);
-  await clip.locator(".clip-body").click({ timeout: 10000 });
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+
+/** Selects clip `n` (from 1) of the timeline and waits for Flow to show it selected. */
+export async function selectClip(page: Page, n: number): Promise<void> {
+  await timelineReady(page);
+  await clips(page)
+    .nth(n - 1)
+    .locator(".clip-body")
+    .click({ timeout: 10000 });
   await page
     .waitForFunction(
       ({ css, i }) => document.querySelectorAll(css)[i]?.classList.contains("selected") === true,
@@ -231,9 +240,16 @@ async function openClipMenu(page: Page, n: number): Promise<void> {
       { timeout: 10000 },
     )
     .catch(() => {
-      throw new FlowPilotError("clip_not_added", "flow.edit.pickerNotOpened");
+      throw new FlowPilotError("clip_not_found", "flow.edit.clipNotSelected", { n });
     });
-  const add = clip.locator('button[aria-label="Add clip"]');
+}
+
+/** Selects clip `n` (from 1) of the timeline and opens its "+" menu ("Add clip", "Extend"), shown on it only. */
+async function openClipMenu(page: Page, n: number): Promise<void> {
+  await selectClip(page, n);
+  const add = clips(page)
+    .nth(n - 1)
+    .locator('button[aria-label="Add clip"]');
   await add.waitFor({ state: "visible", timeout: 10000 });
   await add.click({ timeout: 10000 });
 }
@@ -262,7 +278,7 @@ async function openExtend(page: Page): Promise<void> {
  * Clicks an item of a clip's "+" menu. A mouse click on it also reaches the timeline under the menu and selects
  * another clip, which the new clip would then follow: the item is clicked in the page instead.
  */
-const clickMenuItem = (item: Locator) => item.evaluate((el) => (el as HTMLElement).click());
+export const clickMenuItem = (item: Locator) => item.evaluate((el) => (el as HTMLElement).click());
 
 /** Whether clip `n` (from 1) is the selected one, the clip a new clip goes after. */
 const isSelected = (page: Page, n: number) =>

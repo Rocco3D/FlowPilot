@@ -145,6 +145,42 @@ export type AddClipFields = z.infer<typeof AddClipFields>;
 export const AddClipRequest = AddClipFields.extend({ type: z.literal("add-clip") });
 export type AddClipRequest = z.infer<typeof AddClipRequest>;
 
+/** Makes a scene of one video already in Flow. It costs nothing. */
+export const SceneNewFields = z.object({
+  /** The video the scene starts with. */
+  mediaId: z.string().min(1),
+  project: z.string().optional(),
+});
+export type SceneNewFields = z.infer<typeof SceneNewFields>;
+export const SceneNewRequest = SceneNewFields.extend({ type: z.literal("scene-new") });
+export type SceneNewRequest = z.infer<typeof SceneNewRequest>;
+
+/**
+ * Changes a scene already in Flow: trims, moves and removes clips, in this order, each numbered from 1 as the scene
+ * is at that step, then sets its title and ratio. It costs nothing.
+ */
+export const SceneEditFields = z.object({
+  sceneId: z.string().min(1),
+  project: z.string().optional(),
+  /** Seconds cut from the beginning and the end of clip `clip`. */
+  trim: z
+    .object({
+      clip: z.number().int().min(1),
+      start: z.number().min(0).optional(),
+      end: z.number().min(0).optional(),
+    })
+    .optional(),
+  /** Moves clip `from` to position `to`. */
+  move: z.object({ from: z.number().int().min(1), to: z.number().int().min(1) }).optional(),
+  /** Removes this clip. */
+  remove: z.number().int().min(1).optional(),
+  title: z.string().min(1).optional(),
+  ratio: z.enum(["16:9", "9:16"]).optional(),
+});
+export type SceneEditFields = z.infer<typeof SceneEditFields>;
+export const SceneEditRequest = SceneEditFields.extend({ type: z.literal("scene-edit") });
+export type SceneEditRequest = z.infer<typeof SceneEditRequest>;
+
 /** What the queue runs: a generation, the download of a media already in Flow, a character or a video change. */
 export const QueueRequest = z.union([
   JobRequest,
@@ -153,6 +189,8 @@ export const QueueRequest = z.union([
   VideoEditRequest,
   ContinueRequest,
   AddClipRequest,
+  SceneNewRequest,
+  SceneEditRequest,
 ]);
 export type QueueRequest = z.infer<typeof QueueRequest>;
 
