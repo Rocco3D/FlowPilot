@@ -105,7 +105,7 @@ export default {
   "edit.ask":
     "Flow mostra il costo di una modifica solo con il video nel suo prompt box, durante il job, che lo legge e lo registra. Procedo? [s/N] ",
   "extend.ask":
-    "Flow non mostra un costo prima di un'estensione: la sua tabella dice 10 crediti con Veo 3.1 Lite, come misurato su Google AI Pro. Procedo? [s/N] ",
+    "Flow mostra il costo di un'estensione solo nel suo compositore, durante il job, che lo legge e lo registra; la guida di Flow dice 10 crediti con Veo 3.1 Lite, 5 sui piani Ultra. Procedo? [s/N] ",
   "edit.fromOption":
     "Inizio del tratto da modificare, in secondi dall'inizio del video (default 0)",
   "edit.toOption":

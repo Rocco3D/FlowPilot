@@ -190,8 +190,9 @@ flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model 
 
 Flow mostra il costo di una modifica solo con il video nel suo prompt box: il job lo legge lì e lo registra (20
 crediti per ogni modifica di 4 e 5 s su Google AI Pro, ottobre 2026), e FlowPilot chiede prima di partire senza una
-cifra. Flow non mostra un costo prima di un'estensione: FlowPilot chiede con i 10 crediti misurati su Google AI Pro. Il
-job registra quanto dice di aver speso davvero il saldo.
+cifra. Flow mostra il costo di un'estensione sul pulsante del suo compositore: il job lo legge e lo registra (10
+crediti con Veo 3.1 Lite su Google AI Pro, ottobre 2026), e FlowPilot chiede prima con le cifre della guida di Flow (10,
+o 5 sui piani Ultra). Il job registra quanto dice di aver speso davvero il saldo.
 
 ### Scene
 

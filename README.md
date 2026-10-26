@@ -190,8 +190,9 @@ flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model 
 
 Flow shows the cost of an edit only once the video is in its prompt box: the job reads it there and records it
 (20 credits for each edit of 4 and 5 s on Google AI Pro, October 2026), and FlowPilot asks before starting without a
-figure. Flow shows no cost before an extension: FlowPilot asks with the 10 credits measured on Google AI Pro. The job
-records what the balance says it really spent.
+figure. Flow shows the cost of an extension on the button of its composer: the job reads and records it (10 credits
+with Veo 3.1 Lite on Google AI Pro, October 2026), and FlowPilot asks first with the figures of Flow's help (10, or 5
+on Ultra plans). The job records what the balance says it really spent.
 
 ### Scenes
 

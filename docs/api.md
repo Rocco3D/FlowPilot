@@ -656,7 +656,8 @@ The extension of a single video downloads the scene as one video, saved as `<job
 downloads it only with `download: true`, so a scene can grow clip by clip without a file each time; `POST
 /media/download` downloads it by id at any time.
 
-Flow shows no cost before an extension: its credit table says 10 credits, as measured on Google AI Pro (October 2026).
+Flow shows the cost of an extension only in its composer, on the generate button: the job reads it there and records
+it in `credits` (10 credits with Veo 3.1 Lite on Google AI Pro, October 2026; Flow's help says 5 on Ultra plans).
 
 **Request Body:** `mediaId` (the video or the scene), `prompt`, `project` and `outDir`, as in `POST /media/edit`, and
 `download` (boolean, optional). There is no `upscale`: Flow exports a scene in one quality only (720p in our tests), and

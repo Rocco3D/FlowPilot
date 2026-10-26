@@ -111,9 +111,9 @@ no id), so they can be downloaded instead of generated again; otherwise `GET /me
 - **The cost of an edit is known only during the job.** Flow shows it once the video is in its prompt box; the job
   reads and records it, and the question of the CLI has no figure. Edits of 4 and 5 s cost 20 credits on Google AI Pro
   (October 2026).
-- **No cost before an extension.** Flow shows none; on Google AI Pro an extension cost 10 credits (October 2026), and
-  the question of the CLI gives this figure. Other plans have not been measured. The job records what the balance says
-  it really spent.
+- **The cost of an extension is known only during the job.** Flow shows it in a tooltip of the composer's generate
+  button; the job reads and records it, and the question of the CLI gives the figures of Flow's help (10 credits with
+  Veo 3.1 Lite, 5 on Ultra plans). On Google AI Pro an extension cost 10 (October 2026).
 - **A trim made in Flow's viewer stays on the video.** Flow then treats the video as the trimmed part only, also when
   it is edited: the segment of an edit counts from the start of that part.
 - **Only Veo clips can be extended.** Flow refuses the others ("Only Veo-generated videos can be extended"), and the

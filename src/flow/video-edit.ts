@@ -28,11 +28,6 @@ import {
   selectors,
 } from "./selectors.js";
 
-/**
- * What an extension costs on the owner's plan (Google AI Pro), measured from the balance in October 2026: Flow shows
- * no cost before it. The extension adds 8 s of Veo 3.1 Lite.
- */
-export const EXTEND_CREDITS = 10;
 /** The longest segment of a video Flow edits at once. */
 export const EDIT_MAX_SECONDS = 10;
 /** The model Flow edits videos with. */
@@ -75,8 +70,11 @@ export async function openVideo(
     .catch(() => "");
 }
 
-/** Types the prompt in the viewer's edit composer, whose box is named `label`, and starts the generation. */
-async function submit(page: Page, label: string, prompt: string): Promise<void> {
+/**
+ * Types the prompt in the viewer's edit composer, whose box is named `label`, reads the cost Flow shows and starts the
+ * generation. Returns the cost.
+ */
+async function submit(page: Page, label: string, prompt: string): Promise<number> {
   const box = page
     .locator(
       `flow-edit-video-prompt-box [contenteditable="true"][aria-label=${JSON.stringify(label)}]`,
@@ -94,7 +92,18 @@ async function submit(page: Page, label: string, prompt: string): Promise<void> 
     }
     await page.waitForTimeout(500);
   }
+  // Flow shows the cost in a tooltip of the button, with the mouse on it: "Generating will use N credits".
+  await button.hover({ timeout: 5000 });
+  const text = await page
+    .locator(".credit-cost-tooltip")
+    .first()
+    .textContent({ timeout: 5000 })
+    .catch(() => null);
+  const cost = parseCredits(text ?? "");
+  if (cost === undefined)
+    throw new FlowPilotError("credits_unreadable", "flow.gen.creditsUnreadable");
   await clickRobust(button);
+  return cost;
 }
 
 /** Fails on a failure banner that was not on the page before the submit. */
@@ -376,20 +385,19 @@ const isSelected = (page: Page, n: number) =>
 
 /**
  * Extends the video or the scene open in the viewer with a new clip after its last one. A video becomes a scene of
- * the video and the clip, which Flow opens; a scene gets the clip at its end. Flow shows no cost first; `onSubmitted`
- * is called right after the submit. Returns the id of the scene.
+ * the video and the clip, which Flow opens; a scene gets the clip at its end. `onSubmitted` is called right after the
+ * submit with the cost Flow showed. Returns the id of the scene.
  */
 export async function extendVideo(
   page: Page,
   prompt: string,
-  onSubmitted: () => void,
+  onSubmitted: (cost: number) => void,
 ): Promise<string> {
   const failure = (await readFailure(page))?.code;
   const inScene = SCENE_PATH_RE.test(page.url());
   const before = await clips(page).count();
   await openExtend(page);
-  await submit(page, EXTEND_PROMPT_LABEL, prompt);
-  onSubmitted();
+  onSubmitted(await submit(page, EXTEND_PROMPT_LABEL, prompt));
   if (!inScene) {
     await page.waitForURL(SCENE_PATH_RE, { timeout: 60000 }).catch(() => {
       throw new FlowPilotError("extend_not_started", "flow.edit.extendNotStarted");

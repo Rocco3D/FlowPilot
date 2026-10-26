@@ -216,9 +216,6 @@ export function createMcpServer(
     outDir: z.string().optional(),
     wait: z.boolean().default(true),
   };
-  const NO_QUOTE =
-    "Flow shows no cost before it starts: always tell the user the cost given here and call it only after a " +
-    "clear yes.";
   tool(
     "edit_video",
     "Change a video already in a Google Flow project with Omni 1.1 Flash, by its id from list_media or from a " +
@@ -242,8 +239,9 @@ export function createMcpServer(
       "extend_unavailable for the others: use continue_video for those. A video becomes a scene of the video and the " +
       "new clip, downloaded as one video; a scene gets the clip at its end, so call it again on the job's `sceneId` " +
       "to keep extending, and pass download: true only for the last one (download_media downloads a scene by id at " +
-      "any time). On the owner's plan (Google AI Pro) an extension cost 10 credits (measured October 2026). " +
-      `${NO_QUOTE} ${WAIT}`,
+      "any time). Flow shows the cost only in its extension composer, during the job, which records it in " +
+      "`credits`: tell the user that the extension spends credits (Flow's help gives 10 for Veo 3.1 Lite, 5 on " +
+      `Ultra plans) and call it only after a clear yes. ${WAIT}`,
     { ...extendShape, download: z.boolean().optional() },
     async ({ wait, ...req }) => finish(await client.extendVideo(req), wait),
   );

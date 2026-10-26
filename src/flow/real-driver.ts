@@ -78,7 +78,6 @@ import { editScene, readState, removeClip, waitSaved } from "./scenes.js";
 import { submitGeneration } from "./submit.js";
 import {
   EDIT_MODEL,
-  EXTEND_CREDITS,
   attachVideo,
   extendVideo,
   openVideo,
@@ -482,8 +481,8 @@ export class RealFlowDriver implements FlowDriver {
   }
 
   /**
-   * Extends a video or a scene with a Veo clip, and downloads the scene. Flow shows no cost first: the ledger gets the
-   * cost measured on the owner's plan, and the balance says what was really spent.
+   * Extends a video or a scene with a Veo clip, and downloads the scene. The ledger gets the cost Flow shows on the
+   * button of the composer, and the balance says what was really spent.
    */
   private async runVideoEdit(
     job: Job,
@@ -492,7 +491,7 @@ export class RealFlowDriver implements FlowDriver {
     onSpend?: (credits: number) => void,
   ): Promise<FlowJobResult> {
     const config = loadConfig();
-    const cost = EXTEND_CREDITS;
+    let cost = 0;
     const balanceBefore = this.lastBalance?.credits;
     const page = await this.session.page();
     const project = await this.openExistingProject(page, request.project);
@@ -500,8 +499,9 @@ export class RealFlowDriver implements FlowDriver {
     const inScene = (await openSceneOrVideo(page, project, request.mediaId)).scene;
     const model = "Veo 3.1 - Lite";
     let submitted = false;
-    const spend = () => {
+    const spend = (shown: number) => {
       submitted = true;
+      cost = shown;
       recordSpend({ jobId: job.id, model, credits: cost, at: new Date().toISOString() });
       onSpend?.(cost);
     };

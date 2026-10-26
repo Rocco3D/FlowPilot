@@ -99,7 +99,7 @@ export default {
   "edit.ask":
     "Flow shows the cost of an edit only once the video is in its prompt box, during the job, which reads and records it. Go ahead? [y/N] ",
   "extend.ask":
-    "Flow shows no cost before an extension: its credit table says 10 credits with Veo 3.1 Lite, as measured on Google AI Pro. Go ahead? [y/N] ",
+    "Flow shows the cost of an extension only in its composer, during the job, which reads and records it; Flow's help gives 10 credits for Veo 3.1 Lite, 5 on Ultra plans. Go ahead? [y/N] ",
   "edit.fromOption":
     "Start of the segment to edit, in seconds from the beginning of the video (default 0)",
   "edit.toOption":
