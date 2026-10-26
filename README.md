@@ -166,13 +166,17 @@ project the video is in; left out, the most recent one.
 
 ```bash
 flowpilot edit <id> --prompt "A small green caterpillar crawls out of the apple"
+flowpilot edit <id> --prompt "Make the apple green" --from 4 --to 9
 flowpilot extend <id> --prompt "A hand enters the frame and picks up the apple"
 flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model "Omni 1.1 Flash" --duration 4
 ```
 
-- `edit` changes the video with Omni 1.1 Flash. Flow adds the change to the video as a new version; FlowPilot saves
-  that version in the project as a media of its own (its id is in the job's result) and downloads it. The change
-  applies to the newest version of the video.
+- `edit` changes the video with Omni 1.1 Flash, as Flow's help describes it: the video goes into the prompt box from
+  "+", its segment is chosen in the trimming window, then the prompt is sent. Flow makes a new video of the project
+  (its id is in the job's result), which is downloaded. It works for generated and uploaded videos. Flow edits at most
+  10 s: `--from` and `--to` choose the segment, in seconds from the beginning of the video (`--from` left out is 0,
+  `--to` left out is 10 s later or the end); a longer video without them fails with `edit_too_long` before anything
+  is spent. Flow treats a video trimmed in its viewer as the trimmed part only.
 - `extend` adds an 8 s clip with Veo 3.1 Lite after a video, making a scene of the two, or after the last clip of a
   scene, by the scene's id. Flow extends only clips made with Veo; for the others the job fails with
   `extend_unavailable` before anything is spent. The extension of a single video downloads the scene as one video;
@@ -184,9 +188,10 @@ flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model 
   video model, `--ratio`, `--duration`, `--resolution` and `--upscale` work as for `flowpilot video`. It works for
   every video.
 
-Flow shows no cost before an edit or an extension. FlowPilot asks first and gives the figures it knows: Flow's credit
-table says 40 credits for an edit and 10 for an extension; on Google AI Pro an edit of a 4 s clip cost 20 (October
-2026). The job records what the balance says it really spent.
+Flow shows the cost of an edit only once the video is in its prompt box: the job reads it there and records it
+(20 credits for each edit of 4 and 5 s on Google AI Pro, October 2026), and FlowPilot asks before starting without a
+figure. Flow shows no cost before an extension: FlowPilot asks with the 10 credits measured on Google AI Pro. The job
+records what the balance says it really spent.
 
 ### Scenes
 

@@ -92,9 +92,14 @@ writes the name, _Character info_ and the voice, generates the changes to the po
 version the character's, downloads the images with _Download image_, saves with _Done_ and loads the project again to
 check that the character is there by its name.
 
-An edit opens the video's viewer, types the prompt in its edit composer and submits, waits for the progress (`47%`) to
-go and for a new version in the history, saves that version with _Save to projects_, finds the copy first on the
-grid and downloads it. An extension selects the last clip, opens its "+", _Extend_, submits and waits in the scene
+An edit follows Flow's help: on the project page it sets Omni 1.1 Flash, opens "+" (_Add ingredients to the prompt
+box_), searches the video by title and recognises it by its preview, which plays the video's thumbnail id. A click on
+an option selects it and shows its trimming window; a click on the selected one adds it at once, untrimmed, so the
+selected one is never clicked. The trimming window (`flow-video-trimmer-timeline`) opens on the first 10 s of the
+video: its box (`.timeline-trim-box`) stays at the left and the strip of frames moves under it, so the segment starts
+at the box's offset in the strip; the handles `.timeline-handle-start` and `.timeline-handle-end` move its start and
+its end. _Add to prompt_ adds the video, and the settings then say _Length based on ingredient_ and show the cost. The
+prompt is sent with _Generate_, and Flow makes a new video on the grid, downloaded as a job's result. An extension selects the last clip, opens its "+", _Extend_, submits and waits in the scene
 viewer for the new clip. A clip added opens the "+" of the clip it follows, _Add clip_, picks the video in _Select
 media_ (or uploads the file) and presses _Add media_. A continuation parks the player on the last frame, presses _Save
 frame_, downloads the saved image from its viewer, opened from the grid, and runs a video job with it as the start

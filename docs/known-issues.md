@@ -108,10 +108,14 @@ no id), so they can be downloaded instead of generated again; otherwise `GET /me
 
 ## Editing, extending and continuing a video
 
-- **No cost before an edit or an extension.** Flow shows none. Its credit table says 40 credits for an edit and 10 for
-  an extension; on Google AI Pro an edit of a 4 s clip cost 20 and an extension 10 (October 2026). Longer clips and
-  other plans have not been measured. The question of the CLI gives these figures; the job records what the balance
-  says it really spent.
+- **The cost of an edit is known only during the job.** Flow shows it once the video is in its prompt box; the job
+  reads and records it, and the question of the CLI has no figure. Edits of 4 and 5 s cost 20 credits on Google AI Pro
+  (October 2026).
+- **No cost before an extension.** Flow shows none; on Google AI Pro an extension cost 10 credits (October 2026), and
+  the question of the CLI gives this figure. Other plans have not been measured. The job records what the balance says
+  it really spent.
+- **A trim made in Flow's viewer stays on the video.** Flow then treats the video as the trimmed part only, also when
+  it is edited: the segment of an edit counts from the start of that part.
 - **Only Veo clips can be extended.** Flow refuses the others ("Only Veo-generated videos can be extended"), and the
   job fails with `extend_unavailable` before anything is spent. `continue` works for every video.
 - **Scenes.** Flow makes a scene from a video's viewer only by adding a second clip: `scene-new` adds the video after

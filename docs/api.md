@@ -597,13 +597,15 @@ curl -X POST http://127.0.0.1:47820/media/download \
 
 ### POST /media/edit
 
-Queues the edit of a video already in a Flow project, as a job. Flow changes the newest version of the video with
-Omni 1.1 Flash and adds the result to the video as a new version; the job saves that version in the project as a media
-of its own and downloads it. `results[0].mediaId` is the id of the saved version.
+Queues the edit of a video already in a Flow project, generated or uploaded, as a job. As Flow's help describes it,
+the job puts the video in the prompt box of the project with Omni 1.1 Flash, keeps the segment asked in the trimming
+window, sends the prompt and downloads the new video Flow makes in the project. `results[0].mediaId` is its id.
 
-Flow shows no cost before an edit: its credit table says 40 credits, and on Google AI Pro the edit of a 4 s clip cost
-20 (measured October 2026). Tell the user before sending the request. The job records what the balance says it spent
-(`spent`).
+Flow edits at most 10 s of a video. A video trimmed in Flow's viewer counts as the trimmed part only.
+
+Flow shows the cost of an edit only once the video is in its prompt box: the job reads it there and records it in
+`credits` (20 credits for edits of 4 and 5 s on Google AI Pro, October 2026). Tell the user that the edit spends
+credits before sending the request. The job also records what the balance says it spent (`spent`).
 
 **Request Body:**
 
@@ -612,12 +614,16 @@ Flow shows no cost before an edit: its credit table says 40 credits, and on Goog
 - `project` (string, optional): Project name or id. Left out, the most recent project.
 - `outDir` (string, optional): Output directory path. Defaults to the configured output folder.
 - `upscale` (string, optional): Download quality, as in `POST /jobs`.
+- `from` (number, optional): Start of the segment to edit, in seconds from the beginning of the video. Left out, 0.
+- `to` (number, optional): End of the segment, at most 10 s after `from`. Left out, 10 s after `from` or the end of
+  the video.
 
-The file is saved as `<job id>-1`. Right after the version is saved Flow does not deliver its 1080p upscale: without
-`upscale`, the job downloads the original after 3 minutes and says so in `note`.
+The file is saved as `<job id>-1`.
 
-A media that is not a video fails the job with `not_a_video` before anything is spent. A job that fails after the
-submit says so in its error, with the address of the video in Flow: the edit stays in the video's history there.
+Before anything is spent the job fails with `not_a_video` for a media that is not a video, with `edit_too_long` for a
+video longer than 10 s without `from` or `to`, and with `segment_invalid` for a segment that does not end within the
+video or lasts more than 10 s. A job that fails after the submit says so in its error, with the address of the
+project in Flow, where the new video is.
 
 **PowerShell Example:**
 

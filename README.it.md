@@ -166,13 +166,17 @@ progetto del video; se omesso, il più recente.
 
 ```bash
 flowpilot edit <id> --prompt "A small green caterpillar crawls out of the apple"
+flowpilot edit <id> --prompt "Make the apple green" --from 4 --to 9
 flowpilot extend <id> --prompt "A hand enters the frame and picks up the apple"
 flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model "Omni 1.1 Flash" --duration 4
 ```
 
-- `edit` modifica il video con Omni 1.1 Flash. Flow aggiunge la modifica al video come nuova versione; FlowPilot salva
-  quella versione nel progetto come media a sé (il suo id è nel risultato del job) e la scarica. La modifica parte
-  dalla versione più recente del video.
+- `edit` modifica il video con Omni 1.1 Flash, come descrive la guida di Flow: il video entra nel prompt box da "+",
+  il tratto si sceglie nella finestra di taglio, poi si invia il prompt. Flow crea un video nuovo nel progetto (il suo
+  id è nel risultato del job), che viene scaricato. Funziona con i video generati e con quelli caricati. Flow modifica
+  al più 10 s: `--from` e `--to` scelgono il tratto, in secondi dall'inizio del video (`--from` omesso vale 0, `--to`
+  omesso 10 s dopo o la fine); un video più lungo senza tratto fallisce con `edit_too_long` prima di spendere
+  qualcosa. Un video tagliato nel visualizzatore di Flow, per Flow, è solo la parte tagliata.
 - `extend` aggiunge una clip di 8 s con Veo 3.1 Lite dopo un video, facendo una scena dei due, oppure dopo l'ultima
   clip di una scena, con l'id della scena. Flow estende solo le clip fatte con Veo; per le altre il job fallisce con
   `extend_unavailable` prima di spendere qualcosa. L'estensione di un video singolo scarica la scena come un solo
@@ -184,9 +188,10 @@ flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model 
   altri: qualsiasi modello video, `--ratio`, `--duration`, `--resolution` e `--upscale` funzionano come in
   `flowpilot video`. Funziona con ogni video.
 
-Flow non mostra un costo prima di una modifica o di un'estensione. FlowPilot chiede prima e dà le cifre che conosce:
-la tabella dei crediti di Flow dice 40 crediti per una modifica e 10 per un'estensione; su Google AI Pro la modifica di
-una clip di 4 s è costata 20 crediti (ottobre 2026). Il job registra quanto dice di aver speso davvero il saldo.
+Flow mostra il costo di una modifica solo con il video nel suo prompt box: il job lo legge lì e lo registra (20
+crediti per ogni modifica di 4 e 5 s su Google AI Pro, ottobre 2026), e FlowPilot chiede prima di partire senza una
+cifra. Flow non mostra un costo prima di un'estensione: FlowPilot chiede con i 10 crediti misurati su Google AI Pro. Il
+job registra quanto dice di aver speso davvero il saldo.
 
 ### Scene
 
