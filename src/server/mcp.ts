@@ -222,10 +222,17 @@ export function createMcpServer(
   tool(
     "edit_video",
     "Change a video already in a Google Flow project with Omni 1.1 Flash, by its id from list_media or from a " +
-      "job's results; `prompt` says what to change. The edited version is saved in the project as a media of its " +
-      "own, whose id is in the job's results, and downloaded. Flow's credit table says an edit costs 40 credits; on " +
-      `the owner's plan (Google AI Pro) an edit of a 4 s clip cost 20 (measured October 2026). ${NO_QUOTE} ${WAIT}`,
-    { ...extendShape, upscale: Upscale.optional() },
+      "job's results; `prompt` says what to change. Flow makes a new video of the project, whose id is in the " +
+      "job's results, and it is downloaded. Flow edits at most 10 s: for a longer video, pass the segment to edit " +
+      "with `from` and `to`, in seconds from its beginning (without them it fails with edit_too_long). Flow shows " +
+      "the cost only once the video is in its prompt box, during the job, which records it in `credits`: tell the " +
+      `user that the edit spends credits and call it only after a clear yes. ${WAIT}`,
+    {
+      ...extendShape,
+      upscale: Upscale.optional(),
+      from: z.number().min(0).optional(),
+      to: z.number().positive().optional(),
+    },
     async ({ wait, ...req }) => finish(await client.editVideo(req), wait),
   );
   tool(

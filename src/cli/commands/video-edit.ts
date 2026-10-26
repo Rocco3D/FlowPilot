@@ -12,6 +12,8 @@ interface EditOpts extends JsonOpt {
   project?: string;
   out?: string;
   upscale?: Upscale;
+  from?: number;
+  to?: number;
   download?: boolean;
   yes?: boolean;
   wait: boolean;
@@ -69,8 +71,12 @@ export function registerVideoEdit(program: Command, ctx: Ctx): void {
   for (const kind of ["edit", "extend"] as const) {
     const cmd = common(program.command(kind).description(t(`cli.${kind}.description`)));
     // Flow exports a scene in one quality only.
-    if (kind === "edit") cmd.option("--upscale <resolution>", t("cli.generate.upscaleOption"));
-    else cmd.option("--download", t("cli.extend.downloadOption"));
+    if (kind === "edit") {
+      cmd
+        .option("--upscale <resolution>", t("cli.generate.upscaleOption"))
+        .option("--from <seconds>", t("cli.edit.fromOption"), number)
+        .option("--to <seconds>", t("cli.edit.toOption"), number);
+    } else cmd.option("--download", t("cli.extend.downloadOption"));
     finishing(cmd).action(async (id: string, opts: EditOpts, command: Command) => {
       const prompt = readPrompt(opts);
       // Flow shows no cost before an edit or an extension: the question gives the known figures.
@@ -78,7 +84,7 @@ export function registerVideoEdit(program: Command, ctx: Ctx): void {
       const client = await connect(command);
       const request = { mediaId: id, prompt, project: opts.project, outDir: absolute(opts.out) };
       const job = await (kind === "edit"
-        ? client.editVideo({ ...request, upscale: opts.upscale })
+        ? client.editVideo({ ...request, upscale: opts.upscale, from: opts.from, to: opts.to })
         : client.extendVideo({ ...request, download: opts.download }));
       if (!opts.wait) {
         show(opts, job, () => t("cli.generate.queued", { id: job.id }));

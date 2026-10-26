@@ -77,17 +77,17 @@ import {
 import { editScene, readState, removeClip, waitSaved } from "./scenes.js";
 import { submitGeneration } from "./submit.js";
 import {
-  EDIT_CREDITS,
+  EDIT_MODEL,
   EXTEND_CREDITS,
-  editVideo,
+  attachVideo,
   extendVideo,
   openVideo,
   downloadFrame,
   addClip,
   openScene,
   openSceneOrVideo,
+  readShownCost,
   saveLastFrame,
-  saveNewestVersion,
   viewerThumbnail,
 } from "./video-edit.js";
 
@@ -249,9 +249,8 @@ export class RealFlowDriver implements FlowDriver {
       const { request } = job;
       if (request.type === "download") return this.downloadMedia(request, onProgress);
       if (request.type === "character") return this.runCharacter(job, request, onProgress);
-      if (request.type === "edit" || request.type === "extend") {
-        return this.runVideoEdit(job, request, onProgress, onSpend);
-      }
+      if (request.type === "edit") return this.runEdit(job, request, onProgress, onSpend);
+      if (request.type === "extend") return this.runVideoEdit(job, request, onProgress, onSpend);
       if (request.type === "continue") return this.runContinue(job, request, onProgress, onSpend);
       if (request.type === "add-clip") return this.runAddClip(job, request, onProgress);
       if (request.type === "scene-new") return this.runSceneNew(request);
@@ -412,26 +411,94 @@ export class RealFlowDriver implements FlowDriver {
   }
 
   /**
-   * Edits a video, saved then as a media of its own, or extends it into a scene, and downloads the result. Flow shows
-   * no cost for either: the ledger gets the cost measured on the owner's plan, and the balance says what was really
-   * spent.
+   * Edits a video as Flow's help says: Omni 1.1 Flash in the project's prompt box, the video added from "+" with its
+   * segment chosen in the trimming window, the prompt, Generate. Flow shows the cost once the video is in the prompt
+   * box, and makes a new video of the project, downloaded like any other result.
    */
-  private async runVideoEdit(
+  private async runEdit(
     job: Job,
-    request: VideoEditRequest,
+    request: Extract<VideoEditRequest, { type: "edit" }>,
     onProgress?: (status: JobStatus) => void,
     onSpend?: (credits: number) => void,
   ): Promise<FlowJobResult> {
     const config = loadConfig();
-    const edit = request.type === "edit";
-    const cost = edit ? EDIT_CREDITS : EXTEND_CREDITS;
     const balanceBefore = this.lastBalance?.credits;
     const page = await this.session.page();
     const project = await this.openExistingProject(page, request.project);
-    // An extension goes after a video or after the last clip of a scene; an edit changes a video.
-    const inScene = edit ? false : (await openSceneOrVideo(page, project, request.mediaId)).scene;
-    if (edit) await openVideo(page, project, request.mediaId);
-    const model = edit ? "Omni 1.1 Flash" : "Veo 3.1 - Lite";
+    // The panel of "+" shows titles only: the video is told apart by its thumbnail id.
+    const video = {
+      title: await openVideo(page, project, request.mediaId),
+      thumbnail: await viewerThumbnail(page),
+    };
+    await leaveViewer(page);
+    await ensureClassicComposer(page);
+    await clearComposer(page);
+    const { model } = await applySettings(
+      page,
+      JobRequest.parse({ type: "video", prompt: request.prompt, model: EDIT_MODEL }),
+    );
+    await attachVideo(page, video, request.from, request.to);
+    // The cost depends on the segment, so it is read with the video in the prompt box.
+    const cost = await readShownCost(page);
+    await fillPrompt(page, request.prompt);
+    const before = await snapshotResults(page, "video");
+    await submitGeneration(page);
+    recordSpend({ jobId: job.id, model, credits: cost, at: new Date().toISOString() });
+    onSpend?.(cost);
+    const projectUrl = page.url();
+    let items: ResultItem[] = [];
+    try {
+      items = await waitForResults(page, "video", before, 1);
+      onProgress?.("downloading");
+      // waitForResults gives exactly the one result asked for.
+      const file = await downloadResult(page, items[0] as ResultItem, {
+        type: "video",
+        upscale: request.upscale,
+        outDir: request.outDir ?? config.outputDir,
+        jobId: job.id,
+        n: 1,
+      });
+      return {
+        results: [
+          { path: file.path, type: "video", ...(file.mediaId ? { mediaId: file.mediaId } : {}) },
+        ],
+        credits: cost,
+        modelUsed: model,
+        ...(await this.readSpend(page, job.id, balanceBefore)),
+        ...(file.original
+          ? { note: t("flow.download.originalInstead", { files: path.basename(file.path) }) }
+          : {}),
+      };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      // The media Flow already made can be downloaded by id instead of generated again.
+      const media = items.flatMap((item) => (item.mediaId ? [item.mediaId] : [])).join(", ");
+      throw new FlowPilotError(
+        error instanceof FlowPilotError ? error.code : "post_submit_failed",
+        media ? "flow.gen.failedAfterSubmitMedia" : "flow.gen.failedAfterSubmit",
+        { reason, url: projectUrl, media },
+      );
+    }
+  }
+
+  /**
+   * Extends a video or a scene with a Veo clip, and downloads the scene. Flow shows no cost first: the ledger gets the
+   * cost measured on the owner's plan, and the balance says what was really spent.
+   */
+  private async runVideoEdit(
+    job: Job,
+    request: Extract<VideoEditRequest, { type: "extend" }>,
+    onProgress?: (status: JobStatus) => void,
+    onSpend?: (credits: number) => void,
+  ): Promise<FlowJobResult> {
+    const config = loadConfig();
+    const cost = EXTEND_CREDITS;
+    const balanceBefore = this.lastBalance?.credits;
+    const page = await this.session.page();
+    const project = await this.openExistingProject(page, request.project);
+    // An extension goes after a video or after the last clip of a scene.
+    const inScene = (await openSceneOrVideo(page, project, request.mediaId)).scene;
+    const model = "Veo 3.1 - Lite";
     let submitted = false;
     const spend = () => {
       submitted = true;
@@ -442,39 +509,21 @@ export class RealFlowDriver implements FlowDriver {
     const name = resultBaseName(job.id, 1);
     try {
       let result: JobResult | undefined;
-      let sceneId: string | undefined;
-      let original = false;
-      if (edit) {
-        await editVideo(page, request.prompt, spend);
-        const mediaId = await saveNewestVersion(page, request.mediaId, request.prompt);
+      const sceneId = await extendVideo(page, request.prompt, spend);
+      // A scene growing clip by clip is downloaded only when asked; the extension of a video always is.
+      if (!inScene || request.download) {
         onProgress?.("downloading");
-        const file = await downloadMedia(page, project, mediaId, {
-          upscale: request.upscale,
-          outDir,
-          name,
-        });
-        result = { path: file.path, type: "video", mediaId };
-        original = file.original === true;
-      } else {
-        sceneId = await extendVideo(page, request.prompt, spend);
-        // A scene growing clip by clip is downloaded only when asked; the extension of a video always is.
-        if (!inScene || request.download) {
-          onProgress?.("downloading");
-          const file = await downloadScene(page, path.join(outDir, name));
-          result = { path: file, type: "video", mediaId: sceneId };
-        }
-        // The balance cannot be read from the scene viewer.
-        await leaveScene(page, project.id);
+        const file = await downloadScene(page, path.join(outDir, name));
+        result = { path: file, type: "video", mediaId: sceneId };
       }
+      // The balance cannot be read from the scene viewer.
+      await leaveScene(page, project.id);
       return {
         results: result ? [result] : [],
         credits: cost,
         modelUsed: model,
-        ...(sceneId ? { sceneId } : {}),
+        sceneId,
         ...(await this.readSpend(page, job.id, balanceBefore)),
-        ...(original && result
-          ? { note: t("flow.download.originalInstead", { files: path.basename(result.path) }) }
-          : {}),
       };
     } catch (error) {
       if (!submitted) throw error;

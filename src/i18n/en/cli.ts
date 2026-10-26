@@ -85,7 +85,7 @@ export default {
   "videoEdit.idArgument": "Id of the video in Flow, from the media list or from a job's results",
   "videoEdit.projectOption": "Flow project the video is in; left out, the most recent project",
   "edit.description":
-    "Change a video already in Flow with Omni 1.1 Flash and download the new version",
+    "Change a video already in Flow, or a segment of it, with Omni 1.1 Flash and download the new video",
   "extend.description":
     "Extend a Veo video already in Flow with an 8 s clip and download the scene",
   "continue.description": "Continue a video already in Flow: its last frame starts a new video",
@@ -97,9 +97,13 @@ export default {
   "cost.confirmRequired": "This job spends credits: without a terminal to ask in, it needs --yes.",
   "cost.cancelled": "Nothing sent, no credits spent.",
   "edit.ask":
-    "Flow shows no cost before an edit: its credit table says 40 credits, and on Google AI Pro an edit of a 4 s clip cost 20. Go ahead? [y/N] ",
+    "Flow shows the cost of an edit only once the video is in its prompt box, during the job, which reads and records it. Go ahead? [y/N] ",
   "extend.ask":
     "Flow shows no cost before an extension: its credit table says 10 credits with Veo 3.1 Lite, as measured on Google AI Pro. Go ahead? [y/N] ",
+  "edit.fromOption":
+    "Start of the segment to edit, in seconds from the beginning of the video (default 0)",
+  "edit.toOption":
+    "End of the segment to edit, in seconds; at most 10 s after --from (default: 10 s after --from or the end)",
   "extend.downloadOption":
     "Download the scene at the end (the extension of a single video is always downloaded)",
   "addClip.description":

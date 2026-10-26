@@ -67,7 +67,6 @@ export default {
   "edit.notAVideo":
     "The media {id} is not a video: only a video can be edited, extended or continued.",
   "edit.composerMissing": "Flow did not show the edit composer of the video.",
-  "edit.notSaved": "Flow did not save the edited version as a media of the project.",
   "edit.extendMenuMissing": "Flow did not show Extend in the Add clip menu of the video.",
   "edit.extendUnavailable": "Flow cannot extend this video: {reason}",
   "edit.extendNotStarted": "Flow did not open the scene of the extension.",
@@ -83,6 +82,12 @@ export default {
     'Flow did not show the thumbnail of the video, which tells it apart in "Select media".',
   "edit.wrongClip": "Flow selected another clip than clip {n}: nothing was added.",
   "edit.clipNotSelected": "Flow did not select clip {n} of the scene.",
+  "edit.tooLong":
+    "Flow edits at most {max} s of a video: choose the segment to edit with from and to (--from and --to).",
+  "edit.segmentInvalid":
+    "The video lasts {length} s: the segment from {from} s to {to} s must end within it and last at most {max} s.",
+  "edit.segmentNotSet": "Flow did not trim the video to the segment asked.",
+  "edit.videoNotInPanel": 'The "+" panel of the prompt box does not show the video {title}.',
   "scene.notFound": "Flow shows no scene with id {id} in project {project}.",
   "scene.noScale": "Could not read the time scale of the scene's timeline.",
   "scene.trimTooLong": "Clip {n} lasts {seconds} s: the trim would leave nothing of it.",

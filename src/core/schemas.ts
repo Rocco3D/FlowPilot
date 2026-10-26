@@ -95,10 +95,16 @@ export const VideoEditFields = z.object({
   project: z.string().optional(),
   outDir: z.string().optional(),
   upscale: Upscale.optional(),
+  /**
+   * The segment of the video an edit changes, in seconds from its beginning: Flow edits at most 10 s, so a longer
+   * video needs one. `from` left out is 0; `to` left out is 10 s after `from`, or the end of the video.
+   */
+  from: z.number().min(0).optional(),
+  to: z.number().positive().optional(),
 });
 export type VideoEditFields = z.infer<typeof VideoEditFields>;
-/** Flow exports a scene in one quality only, so an extension has no `upscale`. */
-export const ExtendFields = VideoEditFields.omit({ upscale: true }).extend({
+/** Flow exports a scene in one quality only, so an extension has no `upscale`; it has no segment either. */
+export const ExtendFields = VideoEditFields.omit({ upscale: true, from: true, to: true }).extend({
   /** Downloads the scene at the end; an extension of a single video always downloads it. */
   download: z.boolean().optional(),
 });

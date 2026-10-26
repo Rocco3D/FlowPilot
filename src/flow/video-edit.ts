@@ -7,12 +7,11 @@ import { clickRobust, dismissOverlays } from "./overlays.js";
 import { fillPrompt } from "./prompt.js";
 import { type UploadOptions, answerRights } from "./references.js";
 import { readFailure } from "./results.js";
+import { openSettings, parseCredits } from "./settings-read.js";
 import {
   EDIT_PATH_RE,
   EDIT_PROGRESS_CSS,
-  EDIT_PROMPT_LABEL,
   EXTEND_PROMPT_LABEL,
-  GRID_MEDIA_CSS,
   HISTORY_STEP_CSS,
   PLAYER_CLOCK_RE,
   PROGRESS_RE,
@@ -20,6 +19,9 @@ import {
   TIMELINE_CLIP_CSS,
   clipPicker,
   clipPickerOptions,
+  framePanel,
+  framePanelConfirm,
+  framePanelSearch,
   mediaUrl,
   resultByMediaId,
   sceneUrl,
@@ -27,18 +29,20 @@ import {
 } from "./selectors.js";
 
 /**
- * What an edit and an extension cost on the owner's plan (Google AI Pro), measured from the balance in October 2026:
- * Flow shows no cost before either. The edit was of a 4 s clip; the extension adds 8 s of Veo 3.1 Lite.
+ * What an extension costs on the owner's plan (Google AI Pro), measured from the balance in October 2026: Flow shows
+ * no cost before it. The extension adds 8 s of Veo 3.1 Lite.
  */
-export const EDIT_CREDITS = 20;
 export const EXTEND_CREDITS = 10;
+/** The longest segment of a video Flow edits at once. */
+export const EDIT_MAX_SECONDS = 10;
+/** The model Flow edits videos with. */
+export const EDIT_MODEL = "Omni 1.1 Flash";
 
 const TIMEOUT_MS = 15 * 60_000;
 const POLL_MS = 1500;
 const READY_TIMEOUT_MS = 15000;
 
 const historySteps = (page: Page) => page.locator(HISTORY_STEP_CSS);
-const normalized = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** Opens a video of the project in the viewer and returns its title; an image is refused. */
 export async function openVideo(
@@ -99,74 +103,158 @@ async function assertNoNewFailure(page: Page, before: string | undefined): Promi
   if (failure && failure.code !== before) throw new FlowPilotError(failure.code, failure.key);
 }
 
-/**
- * Edits the video open in the viewer. Flow adds the result to the video's history as a new version, with no cost
- * shown first; `onSubmitted` is called right after the submit.
- */
-export async function editVideo(
-  page: Page,
-  prompt: string,
-  onSubmitted: () => void,
-): Promise<void> {
-  const before = await historySteps(page).count();
-  const failure = (await readFailure(page))?.code;
-  await submit(page, EDIT_PROMPT_LABEL, prompt);
-  onSubmitted();
-  // The progress shows as "NN%" and goes away when the new version is in the history.
-  const deadline = Date.now() + TIMEOUT_MS;
-  let seen = false;
-  while (Date.now() < deadline) {
-    if ((await page.locator(EDIT_PROGRESS_CSS).count()) > 0) seen = true;
-    else if (seen && (await historySteps(page).count()) > before) return;
-    await assertNoNewFailure(page, failure);
-    await page.waitForTimeout(POLL_MS);
-  }
-  throw new FlowPilotError("generation_timeout", "flow.gen.timeout", {
-    minutes: Math.round(TIMEOUT_MS / 60_000),
-  });
+/** The cost Flow shows for the prompt box as it is, in its settings: "Generating will use N credits". */
+export async function readShownCost(page: Page): Promise<number> {
+  await openSettings(page);
+  const text = await selectors.creditLine
+    .locate(page)
+    .first()
+    .textContent({ timeout: 3000 })
+    .catch(() => null);
+  await dismissOverlays(page);
+  const cost = parseCredits(text ?? "");
+  if (cost === undefined)
+    throw new FlowPilotError("credits_unreadable", "flow.gen.creditsUnreadable");
+  return cost;
 }
 
-/** The prompts of the versions of the media open in the viewer, oldest first. */
-const versionPrompts = (page: Page) =>
-  historySteps(page)
-    .locator(".prompt-text")
-    .evaluateAll((els) => els.map((el) => (el as HTMLElement).innerText));
+/** Start and end, in seconds of the video, of the segment the trimming window keeps, and the video's length. */
+async function readTrim(trimmer: Locator, scale: number) {
+  const box = await trimmer.locator(".timeline-trim-box").boundingBox();
+  const strip = await trimmer.locator(".timeline-clip-strip").boundingBox();
+  if (!box || !strip) throw new FlowPilotError("segment_not_set", "flow.edit.segmentNotSet");
+  // The box stays at the left of the window; the strip of frames moves under it as the start moves.
+  const start = (box.x - strip.x) / scale;
+  return { start, end: start + box.width / scale, length: strip.width / scale };
+}
+
+/** "00:10:00" of the trimming window's player: minutes, seconds and frames. */
+const clockSeconds = (text: string) => {
+  const [m = 0, s = 0] = text.trim().split(":").map(Number);
+  return m * 60 + s;
+};
 
 /**
- * Saves the newest version of the media open in the viewer as a media of its own ("Save to projects") and returns
- * its id. The copy is the newest media of the project, so the first of the grid; it is recognised by its only
- * version, whose prompt is the edit's.
+ * Keeps the segment from `from` to `to` seconds in the open trimming window, with its start and end handles. The
+ * window opens on the first 10 s of the video, or all of a shorter one; left out, `from` is 0 and `to` is 10 s after
+ * `from` or the end. A video longer than 10 s needs a segment.
  */
-export async function saveNewestVersion(
-  page: Page,
-  sourceId: string,
-  prompt: string,
-): Promise<string> {
-  const step = historySteps(page).last();
-  // The version's buttons show only with the mouse on its video.
-  await step.locator("flow-video-tile").first().hover({ timeout: 5000 });
-  await clickRobust(step.locator('button[aria-label="More options"]'));
-  await clickRobust(selectors.saveToProjectsMenuItem.locate(page).first());
-  await leaveViewer(page);
-  for (let i = 0; i < 10; i += 1) {
-    await page.waitForTimeout(2000);
-    await clickRobust(page.locator(GRID_MEDIA_CSS).first());
-    await page.waitForURL(EDIT_PATH_RE, { timeout: 15000 }).catch(() => undefined);
-    const id = EDIT_PATH_RE.exec(page.url())?.[1];
-    if (id && id !== sourceId) {
-      await historySteps(page)
-        .first()
-        .waitFor({ state: "visible", timeout: 10000 })
-        .catch(() => undefined);
-      const prompts = await versionPrompts(page);
-      if (prompts.length === 1 && normalized(prompts[0] ?? "") === normalized(prompt)) {
-        await leaveViewer(page);
-        return id;
-      }
+async function trimSegment(page: Page, from?: number, to?: number): Promise<void> {
+  const trimmer = framePanel(page).locator("flow-video-trimmer-timeline");
+  await trimmer.waitFor({ state: "visible", timeout: 15000 }).catch(() => {
+    throw new FlowPilotError("segment_not_set", "flow.edit.segmentNotSet");
+  });
+  // The scale comes from the window as it opens: its player shows the window's length last.
+  const clocks = await framePanel(page)
+    .getByText(/^\s*\d\d:\d\d:\d\d\s*$/)
+    .allTextContents();
+  const opened = clockSeconds(clocks[clocks.length - 1] ?? "");
+  const box = await trimmer.locator(".timeline-trim-box").boundingBox();
+  if (!opened || !box) throw new FlowPilotError("segment_not_set", "flow.edit.segmentNotSet");
+  const scale = box.width / opened;
+  const { length } = await readTrim(trimmer, scale);
+  if (from === undefined && to === undefined) {
+    if (length > EDIT_MAX_SECONDS + 0.1) {
+      throw new FlowPilotError("edit_too_long", "flow.edit.tooLong", { max: EDIT_MAX_SECONDS });
     }
-    await leaveViewer(page);
+    return;
   }
-  throw new FlowPilotError("edit_not_saved", "flow.edit.notSaved");
+  const start = from ?? 0;
+  const end = to ?? Math.min(length, start + EDIT_MAX_SECONDS);
+  if (end <= start || end - start > EDIT_MAX_SECONDS || end > length + 0.1) {
+    throw new FlowPilotError("segment_invalid", "flow.edit.segmentInvalid", {
+      from: start,
+      to: Math.round(end * 10) / 10,
+      length: Math.round(length * 10) / 10,
+      max: EDIT_MAX_SECONDS,
+    });
+  }
+  const drag = async (side: "start" | "end", seconds: number) => {
+    const b = await trimmer.locator(`.timeline-handle-${side}`).boundingBox();
+    if (!b) throw new FlowPilotError("segment_not_set", "flow.edit.segmentNotSet");
+    const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + seconds * scale, at.y, { steps: 20 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  };
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.15;
+  // The window keeps at most 10 s: the start moves as far as the end allows, then the end follows, in turns.
+  for (let i = 0; i < 6; i += 1) {
+    let now = await readTrim(trimmer, scale);
+    if (near(now.start, start) && near(now.end, end)) return;
+    if (!near(now.start, start)) await drag("start", Math.min(start, now.end - 1) - now.start);
+    now = await readTrim(trimmer, scale);
+    if (!near(now.end, end)) {
+      await drag("end", Math.min(end, now.start + EDIT_MAX_SECONDS) - now.end);
+    }
+  }
+  throw new FlowPilotError("segment_not_set", "flow.edit.segmentNotSet");
+}
+
+/**
+ * Adds a video of the project to the prompt box as Flow's help says: "+", the video in the panel, its segment in the
+ * trimming window, "Add to prompt". The panel shows titles only: the video is the one whose preview plays its
+ * thumbnail id; a click selects an option and a click on the selected one adds it untrimmed.
+ */
+export async function attachVideo(
+  page: Page,
+  video: { title: string; thumbnail: string },
+  from?: number,
+  to?: number,
+): Promise<void> {
+  const chips = await selectors.ingredientChips.locate(page).count();
+  await clickRobust(selectors.addIngredientsButton.locate(page));
+  const panel = framePanel(page);
+  await panel.waitFor({ state: "visible", timeout: 10000 }).catch(() => {
+    throw new FlowPilotError("references_not_attached", "flow.refs.framePanelNotOpen");
+  });
+  try {
+    await framePanelSearch(page)
+      .first()
+      .fill(video.title)
+      .catch(() => undefined);
+    const options = panel.getByRole("option").filter({ hasText: video.title });
+    await options
+      .first()
+      .waitFor({ state: "visible", timeout: 15000 })
+      .catch(() => undefined);
+    const preview = panel.locator(`video[src*=${JSON.stringify(`/video/${video.thumbnail}`)}]`);
+    let found = false;
+    for (let i = 0, count = await options.count(); i < count && !found; i += 1) {
+      const option = options.nth(i);
+      // A click on the active option adds it at once, with no trimming: it is only checked.
+      const active = await option.evaluate((el) => el.classList.contains("asset-item-active"));
+      if (!active) await clickRobust(option);
+      found = await preview
+        .first()
+        .waitFor({ state: "attached", timeout: 5000 })
+        .then(
+          () => true,
+          () => false,
+        );
+    }
+    if (!found) {
+      throw new FlowPilotError("clip_not_found", "flow.edit.videoNotInPanel", {
+        title: video.title,
+      });
+    }
+    await trimSegment(page, from, to);
+    await clickRobust(framePanelConfirm(page).first());
+    await panel.waitFor({ state: "hidden", timeout: 10000 });
+  } catch (error) {
+    await page.keyboard.press("Escape");
+    throw error;
+  }
+  for (let i = 0; i < 10; i += 1) {
+    if ((await selectors.ingredientChips.locate(page).count()) > chips) return;
+    await page.waitForTimeout(500);
+  }
+  throw new FlowPilotError("references_not_attached", "flow.refs.notAttached", {
+    expected: 1,
+    found: 0,
+  });
 }
 
 /** The clips of the timeline of the video or the scene open in the viewer, in order. */

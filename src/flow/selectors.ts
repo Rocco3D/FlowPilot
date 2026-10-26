@@ -78,8 +78,7 @@ export const mediaUrl = (projectId: string, mediaId: string) =>
   `https://flow.google.com/project/${projectId}/edit/${mediaId}?hl=en`;
 /** A scene: Flow's extend makes one of the video and the new clip. */
 export const SCENE_PATH_RE = /\/scene\/([0-9a-f-]+)/i;
-/** Prompt box of the viewer's edit composer, for an edit and for an extension. */
-export const EDIT_PROMPT_LABEL = "Describe how to edit this video…";
+/** Prompt box of the viewer's composer for an extension. */
 export const EXTEND_PROMPT_LABEL = "What happens next?";
 /** One version of the media open in the viewer, oldest first; Flow adds one for each edit. */
 export const HISTORY_STEP_CSS = ".history-step";
@@ -241,11 +240,6 @@ export const selectors = {
   skipToEndButton: {
     describe: 'Viewer player button "Skip to next clip" (parks a single clip on its last frame)',
     locate: (page) => page.getByRole("button", { name: "Skip to next clip", exact: true }),
-  },
-  saveToProjectsMenuItem: {
-    describe: 'Item "Save to projects" of a version\'s "More options" menu',
-    locate: (page) =>
-      page.locator("[role=menuitem]:visible").filter({ hasText: /save to projects/i }),
   },
   downloadSceneButton: {
     describe: 'Scene viewer button "Download scene"',
