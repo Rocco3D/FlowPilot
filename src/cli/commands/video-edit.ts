@@ -14,6 +14,8 @@ interface EditOpts extends JsonOpt {
   upscale?: Upscale;
   from?: number;
   to?: number;
+  ingredient?: string[];
+  followUp?: boolean;
   download?: boolean;
   yes?: boolean;
   wait: boolean;
@@ -75,7 +77,10 @@ export function registerVideoEdit(program: Command, ctx: Ctx): void {
       cmd
         .option("--upscale <resolution>", t("cli.generate.upscaleOption"))
         .option("--from <seconds>", t("cli.edit.fromOption"), number)
-        .option("--to <seconds>", t("cli.edit.toOption"), number);
+        .option("--to <seconds>", t("cli.edit.toOption"), number)
+        .option("--ingredient <name...>", t("cli.edit.ingredientOption"))
+        .option("--follow-up", t("cli.edit.followUpOption"))
+        .option("--download", t("cli.edit.downloadOption"));
     } else cmd.option("--download", t("cli.extend.downloadOption"));
     finishing(cmd).action(async (id: string, opts: EditOpts, command: Command) => {
       const prompt = readPrompt(opts);
@@ -84,7 +89,15 @@ export function registerVideoEdit(program: Command, ctx: Ctx): void {
       const client = await connect(command);
       const request = { mediaId: id, prompt, project: opts.project, outDir: absolute(opts.out) };
       const job = await (kind === "edit"
-        ? client.editVideo({ ...request, upscale: opts.upscale, from: opts.from, to: opts.to })
+        ? client.editVideo({
+            ...request,
+            upscale: opts.upscale,
+            from: opts.from,
+            to: opts.to,
+            ingredients: opts.ingredient,
+            followUp: opts.followUp,
+            download: opts.download,
+          })
         : client.extendVideo({ ...request, download: opts.download }));
       if (!opts.wait) {
         show(opts, job, () => t("cli.generate.queued", { id: job.id }));

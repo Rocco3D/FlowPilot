@@ -5,23 +5,28 @@ import { FlowPilotError } from "../core/errors.js";
 import { assertSaved, leaveViewer, viewerShown } from "./download.js";
 import { clickRobust, dismissOverlays } from "./overlays.js";
 import { fillPrompt } from "./prompt.js";
-import { type UploadOptions, answerRights } from "./references.js";
+import { type UploadOptions, answerRights, attachProjectIngredient } from "./references.js";
 import { readFailure } from "./results.js";
 import { openSettings, parseCredits } from "./settings-read.js";
 import {
   EDIT_PATH_RE,
   EDIT_PROGRESS_CSS,
+  EDIT_PROMPT_LABEL,
   EXTEND_PROMPT_LABEL,
   HISTORY_STEP_CSS,
   PLAYER_CLOCK_RE,
   PROGRESS_RE,
   SCENE_PATH_RE,
+  SELECTED_CLASS,
   TIMELINE_CLIP_CSS,
   clipPicker,
   clipPickerOptions,
   framePanel,
   framePanelConfirm,
   framePanelSearch,
+  historyStepSelectedTile,
+  historyStepThumbnail,
+  historyStepTile,
   mediaUrl,
   resultByMediaId,
   sceneUrl,
@@ -416,6 +421,67 @@ export async function extendVideo(
     const pending = await clip.evaluate((el) => el.classList.contains("pending-placeholder"));
     const frames = await clip.locator("flow-thumbnail-strip img").count();
     if (added && !progress && !pending && frames > 0) return sceneId;
+    await assertNoNewFailure(page, failure);
+    await page.waitForTimeout(POLL_MS);
+  }
+  throw new FlowPilotError("generation_timeout", "flow.gen.timeout", {
+    minutes: Math.round(TIMEOUT_MS / 60_000),
+  });
+}
+
+/**
+ * Edits a video in the viewer with Omni 1.1 Flash, optionally attaching ingredients from "+"
+ * and continuing from the last turn of the history when `followUp` is true. `onSubmitted` is
+ * called with the cost Flow showed. Returns the mediaId of the edited video.
+ */
+export async function editVideo(
+  page: Page,
+  request: {
+    prompt: string;
+    ingredients?: string[];
+    followUp?: boolean;
+  },
+  onSubmitted: (cost: number) => void,
+): Promise<string> {
+  const failure = (await readFailure(page))?.code;
+  const before = await historySteps(page).count();
+  if (request.followUp) {
+    if (before === 0) {
+      throw new FlowPilotError("no_history", "flow.edit.noHistory");
+    }
+    const lastStep = historySteps(page).last();
+    const lastTile = historyStepTile(lastStep);
+    await clickRobust(lastTile);
+    const isSelected =
+      (await historyStepSelectedTile(lastStep).count()) > 0 ||
+      (await lastTile
+        .evaluate((el, sel) => el.classList.contains(sel), SELECTED_CLASS)
+        .catch(() => false));
+    if (!isSelected) {
+      throw new FlowPilotError("follow_up_not_selected", "flow.edit.followUpNotSelected");
+    }
+  }
+  if (request.ingredients) {
+    for (const nameOrId of request.ingredients) {
+      await attachProjectIngredient(page, nameOrId);
+    }
+  }
+  onSubmitted(await submit(page, EDIT_PROMPT_LABEL, request.prompt));
+  const deadline = Date.now() + TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const progress =
+      (await page.locator(EDIT_PROGRESS_CSS).count()) > 0 ||
+      (await page.locator("main").getByText(PROGRESS_RE).count()) > 0;
+    const added = (await historySteps(page).count()) > before;
+    const step = historySteps(page).last();
+    const hasThumb = (await historyStepThumbnail(step).count()) > 0;
+    if (added && !progress && hasThumb) {
+      const mediaId = EDIT_PATH_RE.exec(page.url())?.[1];
+      if (!mediaId) {
+        throw new FlowPilotError("media_id_missing", "flow.edit.mediaIdMissing");
+      }
+      return mediaId;
+    }
     await assertNoNewFailure(page, failure);
     await page.waitForTimeout(POLL_MS);
   }

@@ -167,16 +167,23 @@ progetto del video; se omesso, il più recente.
 ```bash
 flowpilot edit <id> --prompt "A small green caterpillar crawls out of the apple"
 flowpilot edit <id> --prompt "Make the apple green" --from 4 --to 9
+flowpilot edit <id> --prompt "Put the hat on the apple" --ingredient hat --download
+flowpilot edit <id> --prompt "Now make it rain" --follow-up
 flowpilot extend <id> --prompt "A hand enters the frame and picks up the apple"
 flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model "Omni 1.1 Flash" --duration 4
 ```
 
 - `edit` modifica il video con Omni 1.1 Flash, come descrive la guida di Flow: il video entra nel prompt box da "+",
   il tratto si sceglie nella finestra di taglio, poi si invia il prompt. Flow crea un video nuovo nel progetto (il suo
-  id è nel risultato del job), che viene scaricato. Funziona con i video generati e con quelli caricati. Flow modifica
+  id è nel risultato del job), che viene scaricato solo con `--download` (`--upscale` ne sceglie la qualità). Funziona
+  con i video generati e con quelli caricati. Flow modifica
   al più 10 s: `--from` e `--to` scelgono il tratto, in secondi dall'inizio del video (`--from` omesso vale 0, `--to`
   omesso 10 s dopo o la fine); un video più lungo senza tratto fallisce con `edit_too_long` prima di spendere
   qualcosa. Un video tagliato nel visualizzatore di Flow, per Flow, è solo la parte tagliata.
+  `--ingredient` allega al prompt della modifica, dopo il video, un'immagine già nel progetto, con il suo nome o il suo
+  id; si può ripetere, al più 3 volte, e non carica mai un file. `--follow-up` modifica il video nel suo
+  visualizzatore partendo dal turno più recente della sua cronologia, come richiesta che segue la precedente; accetta
+  `--ingredient` ma non `--from` né `--to`, e un video senza cronologia fallisce con `no_history`.
 - `extend` aggiunge una clip di 8 s con Veo 3.1 Lite dopo un video, facendo una scena dei due, oppure dopo l'ultima
   clip di una scena, con l'id della scena. Flow estende solo le clip fatte con Veo; per le altre il job fallisce con
   `extend_unavailable` prima di spendere qualcosa. L'estensione di un video singolo scarica la scena come un solo
@@ -227,6 +234,9 @@ Le clip si contano da 1, da sinistra a destra.
 - `--duration 4`: Durata del video in secondi
 - `--outputs 2`: Genera più output (1–4)
 - `--start-frame path.jpg`: Frame iniziale per il continuo del video
+- `--end-frame path.jpg`: Frame finale di un video. Flow lo accetta solo insieme a `--start-frame`: con il solo frame
+  finale mostra "A start frame is required when an end frame is provided" (visto con Veo 3.1 - Lite e Omni 1.2 Flash,
+  novembre 2026)
 - `--ingredient path.jpg`: Immagine di riferimento per lo stile
 - `--character "Nome Personaggio"`: Personaggio di riferimento, con il suo nome esatto
 - `--character-project "Altro progetto"`: Il progetto da cui prendere i personaggi (default: il progetto del job)

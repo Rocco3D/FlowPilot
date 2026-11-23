@@ -167,16 +167,23 @@ project the video is in; left out, the most recent one.
 ```bash
 flowpilot edit <id> --prompt "A small green caterpillar crawls out of the apple"
 flowpilot edit <id> --prompt "Make the apple green" --from 4 --to 9
+flowpilot edit <id> --prompt "Put the hat on the apple" --ingredient hat --download
+flowpilot edit <id> --prompt "Now make it rain" --follow-up
 flowpilot extend <id> --prompt "A hand enters the frame and picks up the apple"
 flowpilot continue <id> --prompt "The apple slowly collapses on itself" --model "Omni 1.1 Flash" --duration 4
 ```
 
 - `edit` changes the video with Omni 1.1 Flash, as Flow's help describes it: the video goes into the prompt box from
   "+", its segment is chosen in the trimming window, then the prompt is sent. Flow makes a new video of the project
-  (its id is in the job's result), which is downloaded. It works for generated and uploaded videos. Flow edits at most
+  (its id is in the job's result), which is downloaded only with `--download` (`--upscale` sets its quality). It works
+  for generated and uploaded videos. Flow edits at most
   10 s: `--from` and `--to` choose the segment, in seconds from the beginning of the video (`--from` left out is 0,
   `--to` left out is 10 s later or the end); a longer video without them fails with `edit_too_long` before anything
   is spent. Flow treats a video trimmed in its viewer as the trimmed part only.
+  `--ingredient` attaches an image already in the project, by its name or its media id, to the edit prompt after the
+  video; it can be repeated, at most 3 times, and never uploads a file. `--follow-up` edits the video in its viewer
+  from the newest turn of its edit history, as a request that follows the previous one; it takes `--ingredient` but
+  not `--from` or `--to`, and a video with no history fails with `no_history`.
 - `extend` adds an 8 s clip with Veo 3.1 Lite after a video, making a scene of the two, or after the last clip of a
   scene, by the scene's id. Flow extends only clips made with Veo; for the others the job fails with
   `extend_unavailable` before anything is spent. The extension of a single video downloads the scene as one video;
@@ -227,6 +234,9 @@ Clips are numbered from 1, left to right.
 - `--duration 4`: Video duration in seconds
 - `--outputs 2`: Generate multiple outputs (1–4)
 - `--start-frame path.jpg`: Starting frame for video continuation
+- `--end-frame path.jpg`: Ending frame of a video. Flow accepts it only together with `--start-frame`: with an end
+  frame alone it shows "A start frame is required when an end frame is provided" (seen with Veo 3.1 - Lite and Omni 1.2
+  Flash, November 2026)
 - `--ingredient path.jpg`: Reference image for style
 - `--character "Character Name"`: Reference character, by its exact name
 - `--character-project "Other project"`: The project the characters are taken from (default: the project of the job)

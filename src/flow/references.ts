@@ -12,12 +12,15 @@ import {
   frameSlot,
   framePanel,
   framePanelAsset,
+  framePanelAssetItems,
   framePanelClose,
   framePanelConfirm,
+  framePanelOptions,
   framePanelProject,
   framePanelSearch,
   framePanelTab,
   framePanelUpload,
+  framePanelUploading,
   selectors,
 } from "./selectors.js";
 
@@ -221,10 +224,13 @@ async function pickFrame(page: Page, file: string, opts: UploadOptions): Promise
     await chooser.setFiles(file);
     await answerRights(page, file, opts);
     const tab = framePanelTab(page, "Uploads").first();
+    const uploading = framePanelUploading(page, base).first();
     let found = false;
-    for (let i = 0; i < 60 && !found; i += 1) {
+    // 30 s once Flow no longer shows the upload in progress, 3 minutes in all.
+    for (let i = 0, idle = 0; idle < 60 && i < 360 && !found; i += 1) {
       found = await asset.isVisible().catch(() => false);
       if (!found) {
+        if (!(await uploading.isVisible().catch(() => false))) idle += 1;
         if (i % 6 === 5 && (await tab.isVisible().catch(() => false))) {
           await clickRobust(tab).catch(() => undefined);
         }
@@ -238,8 +244,12 @@ async function pickFrame(page: Page, file: string, opts: UploadOptions): Promise
     }
   }
   await clickRobust(asset);
-  // Selecting the asset usually attaches it and closes the panel by itself.
-  if (await panel.isVisible().catch(() => false)) {
+  // Selecting the asset usually attaches it and closes the panel by itself: "Add to prompt" only if it stays open.
+  const closed = await panel
+    .waitFor({ state: "hidden", timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!closed) {
     const confirm = framePanelConfirm(page).first();
     const shown = await confirm
       .waitFor({ state: "visible", timeout: 2000 })
@@ -282,6 +292,66 @@ async function addIngredient(page: Page, file: string, opts: UploadOptions): Pro
     .waitFor({ state: "hidden", timeout: 15_000 })
     .catch(() => undefined);
   await uploadAndConfirm(page, dialog, file, opts);
+}
+
+/**
+ * Attaches an ingredient from the project assets panel: opens "+", searches the asset by name or id,
+ * selects it and clicks "Add to prompt". Never uploads a file from disk.
+ */
+export async function attachProjectIngredient(page: Page, nameOrId: string): Promise<void> {
+  const chipsBefore = await selectors.ingredientChips.locate(page).count();
+  await clickRobust(selectors.addIngredientsButton.locate(page));
+  const panel = framePanel(page);
+  await panel.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {
+    throw new FlowPilotError("references_not_attached", "flow.refs.framePanelNotOpen");
+  });
+  try {
+    const search = framePanelSearch(page).first();
+    const canSearch = await search.isVisible().catch(() => false);
+    if (!canSearch) {
+      throw new FlowPilotError("asset_selection_unavailable", "flow.refs.framePanelNoSearch");
+    }
+    await search.fill(nameOrId).catch(() => {
+      throw new FlowPilotError("search_fill_failed", "flow.refs.searchFillFailed");
+    });
+    await page.waitForTimeout(500);
+    const escaped = nameOrId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const options = framePanelOptions(page);
+    const exact = options.filter({
+      hasText: new RegExp(`^\\s*${escaped}\\b`, "i"),
+    });
+    const fallback = framePanelAsset(page, nameOrId);
+    const tile = exact
+      .or(fallback)
+      .or(framePanelAssetItems(page).filter({ hasText: nameOrId }))
+      .first();
+    await tile.waitFor({ state: "visible", timeout: 8000 }).catch(() => {
+      throw new FlowPilotError("asset_not_found", "flow.refs.assetNotFound", { name: nameOrId });
+    });
+    await clickRobust(tile);
+    const confirm = framePanelConfirm(page).first();
+    const hasConfirm = await confirm
+      .waitFor({ state: "visible", timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+    if (hasConfirm) {
+      await clickRobust(confirm);
+    }
+    await panel.waitFor({ state: "hidden", timeout: 10_000 }).catch(async () => {
+      await closeFramePanel(page);
+    });
+    for (let i = 0; i < 10; i += 1) {
+      if ((await selectors.ingredientChips.locate(page).count()) > chipsBefore) return;
+      await page.waitForTimeout(500);
+    }
+    throw new FlowPilotError("references_not_attached", "flow.refs.notAttached", {
+      expected: 1,
+      found: 0,
+    });
+  } catch (error) {
+    await closeFramePanel(page);
+    throw error;
+  }
 }
 
 /** Shows the assets of another project in the open panel, choosing it with the keyboard. */

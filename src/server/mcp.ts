@@ -220,15 +220,21 @@ export function createMcpServer(
     "edit_video",
     "Change a video already in a Google Flow project with Omni 1.1 Flash, by its id from list_media or from a " +
       "job's results; `prompt` says what to change. Flow makes a new video of the project, whose id is in the " +
-      "job's results, and it is downloaded. Flow edits at most 10 s: for a longer video, pass the segment to edit " +
-      "with `from` and `to`, in seconds from its beginning (without them it fails with edit_too_long). Flow shows " +
-      "the cost only once the video is in its prompt box, during the job, which records it in `credits`: tell the " +
-      `user that the edit spends credits and call it only after a clear yes. ${WAIT}`,
+      "job's results; pass download: true to download it at the end (download_media downloads a video by id at any time). " +
+      "`ingredients` attaches up to 3 images already in the project, by name or id; `followUp: true` edits from the newest " +
+      "turn of the video's edit history, without `from` and `to`. " +
+      "Flow edits at most 10 s: for a longer video, pass the segment to edit with `from` and `to`, in seconds from its " +
+      "beginning (without them it fails with edit_too_long). Flow shows the cost only once the video is in its prompt " +
+      "box, during the job, which records it in `credits`: tell the user that the edit spends credits and call it only " +
+      `after a clear yes. ${WAIT}`,
     {
       ...extendShape,
       upscale: Upscale.optional(),
       from: z.number().min(0).optional(),
       to: z.number().positive().optional(),
+      ingredients: z.array(z.string()).max(3).optional(),
+      followUp: z.boolean().optional(),
+      download: z.boolean().optional(),
     },
     async ({ wait, ...req }) => finish(await client.editVideo(req), wait),
   );

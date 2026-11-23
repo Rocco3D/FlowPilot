@@ -108,8 +108,21 @@ export class FakeDriver implements FlowDriver {
     }
     if (request.type === "scene-edit") return { results: [], credits: 0, sceneId: request.sceneId };
     if (request.type === "edit" || request.type === "extend" || request.type === "continue") {
+      if (
+        request.type === "edit" &&
+        request.followUp &&
+        (request.from !== undefined || request.to !== undefined)
+      ) {
+        throw new FlowPilotError("invalid_options", "flow.edit.followUpNoSegment");
+      }
       const path = `${request.outDir ?? "fake-out"}/${job.id}-1.mp4`;
-      return { results: [{ path, type: "video", mediaId: `${job.id}-media-1` }], credits: 20 };
+      const shouldDownload = request.type === "edit" ? !!request.download : true;
+      return {
+        results: [
+          { path: shouldDownload ? path : "", type: "video", mediaId: `${job.id}-media-1` },
+        ],
+        credits: 20,
+      };
     }
     const { type, outputs } = request;
     const ext = type === "video" ? "mp4" : "png";

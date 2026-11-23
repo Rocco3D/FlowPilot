@@ -57,7 +57,9 @@ export function parseModelItem(text: string): MenuModel {
     .replace(/volume_up|volume_off|arrow_drop_down/g, "")
     .replace(/^[^\p{L}\p{N}]+/u, "")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    // The menu marks a model Flow is retiring ("Veo 3.1 - Fast Leaving Dec 5"); the selected model shows no mark.
+    .replace(/\s*Leaving [A-Z][a-z]{2} \d{1,2}$/, "");
   return { name, audio };
 }
 

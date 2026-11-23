@@ -225,7 +225,7 @@ Provide a JSON object with the following fields (from `JobRequest`):
 - `resolution` (string, optional): Resolution, when Flow offers a choice (e.g., "720p" for Omni)
 - `outputs` (integer, optional): Number of outputs to generate (1–4). Defaults to the configured `outputs` (1), so a job that leaves it out follows `config.json`
 - `startFrame` (string, optional): Path to a starting frame image
-- `endFrame` (string, optional): Path to an ending frame image
+- `endFrame` (string, optional): Path to an ending frame image. Flow accepts it only together with `startFrame`: with an end frame alone it shows "A start frame is required when an end frame is provided" (seen with Veo 3.1 - Lite and Omni 1.2 Flash, November 2026)
 - `ingredients` (array of strings, optional): Reference images or media
 - `characters` (array of strings, optional): Reference characters, by their exact name (see `GET /characters`)
 - `characterProject` (string, optional): The project the `characters` are taken from, by its exact name; left out, the project of the job. A project Flow does not offer in the picker fails the job with `project_not_found`
@@ -599,7 +599,8 @@ curl -X POST http://127.0.0.1:47820/media/download \
 
 Queues the edit of a video already in a Flow project, generated or uploaded, as a job. As Flow's help describes it,
 the job puts the video in the prompt box of the project with Omni 1.1 Flash, keeps the segment asked in the trimming
-window, sends the prompt and downloads the new video Flow makes in the project. `results[0].mediaId` is its id.
+window, sends the prompt and, with `download: true`, downloads the new video Flow makes in the project.
+`results[0].mediaId` is its id; without `download`, `results[0].path` is empty.
 
 Flow edits at most 10 s of a video. A video trimmed in Flow's viewer counts as the trimmed part only.
 
@@ -617,8 +618,14 @@ credits before sending the request. The job also records what the balance says i
 - `from` (number, optional): Start of the segment to edit, in seconds from the beginning of the video. Left out, 0.
 - `to` (number, optional): End of the segment, at most 10 s after `from`. Left out, 10 s after `from` or the end of
   the video.
+- `ingredients` (array of strings, optional): Images already in the project, by name or media id, attached to the
+  edit prompt after the video; at most 3. Nothing is uploaded.
+- `followUp` (boolean, optional): `true` edits the video in its viewer from the newest turn of its edit history, as a
+  request that follows the previous one. Not together with `from` or `to`: the request fails with HTTP 400. A video
+  with no history fails the job with `no_history`.
+- `download` (boolean, optional): `true` downloads the new video at the end of the job.
 
-The file is saved as `<job id>-1`.
+With `download`, the file is saved as `<job id>-1`.
 
 Before anything is spent the job fails with `not_a_video` for a media that is not a video, with `edit_too_long` for a
 video longer than 10 s without `from` or `to`, and with `segment_invalid` for a segment that does not end within the

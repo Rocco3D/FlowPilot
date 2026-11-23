@@ -45,9 +45,13 @@ export default {
   "refs.framesExclusive": "Frames cannot be combined with ingredients or characters.",
   "refs.dialogNotOpen": "The Flow add media dialog did not open.",
   "refs.framePanelNotOpen": "The Flow frame picker did not open or did not close.",
+  "refs.framePanelNoSearch":
+    "The asset selection panel in Flow does not allow searching project assets.",
+  "refs.searchFillFailed": "Could not enter the asset name in the Flow search box.",
   "refs.frameNotFilled": "The {slot} frame slot is still empty after selecting the image.",
   "refs.uploadFailed": "Flow did not accept the uploaded file {path}.",
   "refs.characterNotFound": "No saved Flow character is named {name}.",
+  "refs.assetNotFound": "Asset '{name}' was not found in project assets.",
   "refs.notAttached": "Expected {expected} new references in the prompt area but found {found}.",
   "refs.rightsNotAccepted":
     "Flow asks to confirm the rights to the uploaded file {path}, but acceptUploadRights is off. Run: flowpilot config set acceptUploadRights true",
@@ -88,6 +92,11 @@ export default {
     "The video lasts {length} s: the segment from {from} s to {to} s must end within it and last at most {max} s.",
   "edit.segmentNotSet": "Flow did not trim the video to the segment asked.",
   "edit.videoNotInPanel": 'The "+" panel of the prompt box does not show the video {title}.',
+  "edit.mediaIdMissing": "Could not determine the media ID of the edited video.",
+  "edit.followUpNoSegment":
+    "Follow-up edits do not support specifying time segments (--from/--to).",
+  "edit.followUpNotSelected": "Could not select the latest history turn for follow-up edit.",
+  "edit.noHistory": "No history steps found to continue from.",
   "scene.notFound": "Flow shows no scene with id {id} in project {project}.",
   "scene.noScale": "Could not read the time scale of the scene's timeline.",
   "scene.trimTooLong": "Clip {n} lasts {seconds} s: the trim would leave nothing of it.",

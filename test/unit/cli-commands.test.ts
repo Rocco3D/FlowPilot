@@ -4,8 +4,10 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "../../src/cli/client.js";
+import { formatJob } from "../../src/cli/commands/jobs.js";
 import { run } from "../../src/cli/program.js";
 import { configDir } from "../../src/core/paths.js";
+import type { Job } from "../../src/core/schemas.js";
 import { setLocale } from "../../src/i18n/index.js";
 
 const root = path.resolve("temp", "tests", `cli-${process.pid}-${Date.now()}`);
@@ -75,6 +77,9 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse, raw: string
     return reply(res, 400, { error: { code: "config_invalid", message: "Bad value" } });
   }
   if (url === "/jobs" && method === "POST") {
+    return reply(res, 201, { ...baseJob, status: "queued" });
+  }
+  if (url === "/media/edit" && method === "POST") {
     return reply(res, 201, { ...baseJob, status: "queued" });
   }
   if (url === "/jobs" && method === "GET") {
@@ -235,9 +240,57 @@ describe("cli generation", () => {
     expect(err.join("\n")).toContain("exactly one");
     expect(seen.some((s) => s.method === "POST")).toBe(false);
   });
+
+  it("edit passes ingredients, followUp and download to the service", async () => {
+    const code = await cli(
+      "edit",
+      "m1",
+      "--prompt",
+      "modify video",
+      "--ingredient",
+      "ref1.png",
+      "--ingredient",
+      "ref2.jpg",
+      "--follow-up",
+      "--download",
+      "--yes",
+      "--no-wait",
+    );
+    expect(code).toBe(0);
+    const post = seen.find((s) => s.url === "/media/edit");
+    expect(post?.body).toMatchObject({
+      mediaId: "m1",
+      prompt: "modify video",
+      ingredients: ["ref1.png", "ref2.jpg"],
+      followUp: true,
+      download: true,
+    });
+  });
 });
 
 describe("cli jobs, credits and config", () => {
+  it("formatJob omits the file line when result path is empty", () => {
+    const jobWithoutPath: Job = {
+      id: "j1",
+      request: { type: "edit", mediaId: "m1", prompt: "p" },
+      status: "done",
+      createdAt: new Date(0).toISOString(),
+      results: [{ path: "", type: "video", mediaId: "m1-res" }],
+    };
+    const formattedWithout = formatJob(jobWithoutPath);
+    expect(formattedWithout).not.toMatch(/^File:/m);
+
+    const jobWithPath: Job = {
+      id: "j2",
+      request: { type: "edit", mediaId: "m1", prompt: "p" },
+      status: "done",
+      createdAt: new Date(0).toISOString(),
+      results: [{ path: "/path/to/video.mp4", type: "video", mediaId: "m1-res" }],
+    };
+    const formattedWith = formatJob(jobWithPath);
+    expect(formattedWith).toMatch(/^File: \/path\/to\/video\.mp4$/m);
+  });
+
   it("lists, shows and cancels jobs", async () => {
     expect(await cli("jobs")).toBe(0);
     expect(out.at(-1)).toContain("j1  video  done");

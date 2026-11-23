@@ -239,6 +239,43 @@ describe("jobs", () => {
     fs.rmSync(done.results[0]!.path);
     expect((await call("GET", `/jobs/${done.id}/files/0`)).status).toBe(404);
   });
+
+  it("enqueues video edit with ingredients, followUp and download", async () => {
+    const res = await call("POST", "/media/edit", {
+      mediaId: "vid1",
+      prompt: "sunnier day",
+      ingredients: ["tree.png"],
+      followUp: true,
+      download: true,
+    });
+    expect(res.status).toBe(201);
+    const data = (await res.json()) as Job;
+    expect(data.request).toMatchObject({
+      type: "edit",
+      mediaId: "vid1",
+      prompt: "sunnier day",
+      ingredients: ["tree.png"],
+      followUp: true,
+      download: true,
+    });
+  });
+
+  it("rejects video edit with more than 3 ingredients or invalid combinations", async () => {
+    const res1 = await call("POST", "/media/edit", {
+      mediaId: "vid1",
+      prompt: "sunnier day",
+      ingredients: ["1", "2", "3", "4"],
+    });
+    expect(res1.status).toBe(400);
+
+    const res2 = await call("POST", "/media/edit", {
+      mediaId: "vid1",
+      prompt: "sunnier day",
+      followUp: true,
+      from: 1,
+    });
+    expect(res2.status).toBe(400);
+  });
 });
 
 describe("media", () => {

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-11-23
+
 ### Added
 
 - `flowpilot login --wait` waits until the sign-in window is closed, then checks the sign-in and prints the result (`signedIn` with `--json`), exiting with code 1 without the sign-in, so a program running the sign-in knows when it is done
@@ -17,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Videos already in Flow can be edited, extended and continued, by id: `flowpilot edit`, `POST /media/edit` and `edit_video` change a video, generated or uploaded, or a segment of at most 10 s of it (`--from`, `--to`), with Omni 1.1 Flash, as Flow's help describes it, and download the new video with the cost Flow shows; `flowpilot extend`, `POST /media/extend` and `extend_video` add an 8 s Veo 3.1 Lite clip after a Veo video, making a scene, or after the last clip of a scene, with the cost Flow shows; `flowpilot continue`, `POST /media/continue` and `continue_video` start a new video from the last frame of one
 - Scenes: `flowpilot add-clip`, `POST /media/add-clip` and `add_clip` add a video of the project or a file to a video, making a scene, or to a scene, after a given clip; `flowpilot scene-new`, `POST /scenes` and `create_scene` make a scene of one video; `flowpilot scene`, `PATCH /scenes/:id` and `edit_scene` trim, move and remove clips, rename a scene and set its ratio. A scene is downloaded only when asked (`--download`), or by id with `download_media`; jobs report their scene in `sceneId`
 - Before any job that spends credits, the CLI tells the cost, from the models Flow lists, and asks (`--yes` without a terminal); the MCP tools tell the assistant to do the same
+- An edit can attach up to 3 images already in the project as ingredients, by name or media id (`--ingredient`, `ingredients`), and can follow the previous edit from the newest turn of the video's edit history (`--follow-up`, `followUp`), without a segment
 
 ### Removed
 
@@ -26,10 +29,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - With `showBrowser` on, the automation window is a Chrome app window: the Flow page only, without tabs, address bar or side bar
 - Without `upscale`, when Flow never delivers the best quality within 3 minutes, the original is downloaded instead and the job says so in `note`; a quality asked for that Flow does not deliver within 3 minutes fails with `download_timeout` instead of `internal`
+- An edit downloads the new video only when asked (`--download`, `download`); the job always reports its `mediaId`
+- The documentation and the help of `--end-frame` say that Flow accepts an end frame only together with a start frame
 
 ### Fixed
 
 - The media list failed when the first tile of the project was a character, which opens its editor instead of the viewer
+- Jobs with an ingredient or a start or end frame failed with `references_not_attached` although Flow had attached the image: Flow now shows attached images differently, and FlowPilot did not count them
+- An upload that Flow took more than 30 seconds to finish failed with `references_not_attached` ("Flow did not accept the uploaded file") although the file reached Flow: the job now waits as long as Flow shows the upload in progress, for at most 3 minutes
+- Choosing an image already in the project as an ingredient or a frame could fail with an internal error (`locator.click: Timeout` on _Add to prompt_): Flow attaches the image and closes its panel by itself, and the job clicked the button while the panel was closing
+- Models Flow marks as retiring ("Leaving Dec 5": Veo 3.1 - Fast, Veo 3.1 - Quality, Omni 1.1 Flash) could not be chosen by name: `models` lists them without the mark, and a job asking for them by that name works
 
 ## [0.1.5] - 2026-10-23
 

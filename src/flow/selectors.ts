@@ -80,8 +80,20 @@ export const mediaUrl = (projectId: string, mediaId: string) =>
 export const SCENE_PATH_RE = /\/scene\/([0-9a-f-]+)/i;
 /** Prompt box of the viewer's composer for an extension. */
 export const EXTEND_PROMPT_LABEL = "What happens next?";
+/** Prompt box of the viewer's edit composer. */
+export const EDIT_PROMPT_LABEL = "Describe how to edit this video…";
 /** One version of the media open in the viewer, oldest first; Flow adds one for each edit. */
 export const HISTORY_STEP_CSS = ".history-step";
+/** Tile container within a history step. */
+export const HISTORY_TILE_CSS = "flow-tile-container";
+/** Selected tile container within a history step. */
+export const SELECTED_CLASS = "selected";
+export const HISTORY_SELECTED_TILE_CSS = "flow-tile-container.selected";
+/** Thumbnail image inside a history step video tile. */
+export const HISTORY_THUMBNAIL_CSS = "flow-video-tile img.thumbnail, img.thumbnail";
+export const historyStepTile = (step: Locator) => step.locator(HISTORY_TILE_CSS);
+export const historyStepSelectedTile = (step: Locator) => step.locator(HISTORY_SELECTED_TILE_CSS);
+export const historyStepThumbnail = (step: Locator) => step.locator(HISTORY_THUMBNAIL_CSS);
 /** Progress of an edit in the viewer, e.g. "47%". */
 export const EDIT_PROGRESS_CSS = ".loading-percentage";
 /** "Current time: 00:04:00 ... Total duration: 00:04:00" of the viewer's player. */
@@ -322,7 +334,7 @@ export const selectors = {
       "Flow images attached as references in flow-prompt-box (uploads, and saved characters served from googleusercontent)",
     locate: (page) =>
       page.locator(
-        'flow-prompt-box img[src*="flow-content.google/image/"], flow-prompt-box img[alt="Character ingredient image"]',
+        'flow-prompt-box img[src*="flow-content.google/image/"], flow-prompt-box img[alt="Ingredient image"], flow-prompt-box img[alt="Character ingredient image"]',
       ),
   },
   cdkBackdrop: {
@@ -486,15 +498,24 @@ export const subModeChip = (page: Page, mode: "frames" | "ingredients") =>
 /** Frame slot button of the prompt area; a filled slot no longer has the plain "Start"/"End" name. */
 export const frameSlot = (page: Page, slot: "Start" | "End") =>
   page.locator("flow-prompt-box").getByRole("button", { name: slot, exact: true });
+export const ASSET_ITEM_CSS = "button.asset-item";
 const panelOf = (page: Page) => page.locator("div.add-menu-popover-container");
 /** Frame picker panel opened by a frame slot ("Select a frame image"). */
 export const framePanel = (page: Page) => panelOf(page).first();
+export const framePanelOptions = (page: Page) => panelOf(page).getByRole("option");
+export const framePanelAssetItems = (page: Page) => panelOf(page).locator(ASSET_ITEM_CSS);
 export const framePanelSearch = (page: Page) =>
   panelOf(page).getByRole("textbox", { name: /search assets/i });
 export const framePanelTab = (page: Page, name: "Images" | "Uploads" | "Characters") =>
   panelOf(page).locator('mat-list-item[role="tab"]').filter({ hasText: name });
 export const framePanelUpload = (page: Page) =>
   panelOf(page).getByRole("button", { name: /upload media/i });
+/** Tile of a file Flow is still uploading: its text is "Uploading" followed by the file name. */
+export const framePanelUploading = (page: Page, basename: string) =>
+  panelOf(page)
+    .locator(ASSET_ITEM_CSS)
+    .filter({ hasText: "Uploading" })
+    .filter({ hasText: basename });
 export const framePanelConfirm = (page: Page) =>
   panelOf(page).getByRole("button", { name: /add to prompt/i });
 export const framePanelClose = (page: Page) =>

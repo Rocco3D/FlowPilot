@@ -63,7 +63,8 @@ export default {
   "generate.resolutionOption": "Risoluzione",
   "generate.outputsOption": "Numero di risultati",
   "generate.startFrameOption": "Percorso dell'immagine del fotogramma iniziale",
-  "generate.endFrameOption": "Percorso dell'immagine del fotogramma finale",
+  "generate.endFrameOption":
+    "Percorso dell'immagine del fotogramma finale; Flow lo accetta solo con --start-frame",
   "generate.ingredientOption": "Percorsi delle immagini degli ingredienti",
   "generate.characterOption": "Nomi dei personaggi",
   "generate.characterProjectOption":
@@ -89,7 +90,7 @@ export default {
   "videoEdit.idArgument": "Id del video in Flow, dall'elenco dei media o dai risultati di un job",
   "videoEdit.projectOption": "Progetto Flow del video; se omesso, il progetto più recente",
   "edit.description":
-    "Modifica con Omni 1.1 Flash un video già in Flow, o un suo tratto, e scarica il nuovo video",
+    "Modifica con Omni 1.1 Flash un video già in Flow, o un suo tratto (usa --download per scaricare il nuovo video)",
   "extend.description": "Estendi con una clip di 8 s un video Veo già in Flow e scarica la scena",
   "continue.description":
     "Continua un video già in Flow: il suo ultimo fotogramma apre un video nuovo",
@@ -110,6 +111,10 @@ export default {
     "Inizio del tratto da modificare, in secondi dall'inizio del video (default 0)",
   "edit.toOption":
     "Fine del tratto da modificare, in secondi; al più 10 s dopo --from (default: 10 s dopo --from o la fine)",
+  "edit.ingredientOption":
+    "Ingrediente dal progetto (nome o ID media) da agganciare al prompt di modifica; ripetibile, al massimo 3",
+  "edit.followUpOption": "Continua dall'ultimo turno della cronologia di modifica del video",
+  "edit.downloadOption": "Scarica il video risultante al termine del job di modifica",
   "extend.downloadOption":
     "Scarica la scena alla fine (l'estensione di un video singolo si scarica sempre)",
   "addClip.description":

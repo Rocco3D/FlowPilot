@@ -59,7 +59,7 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse, raw: string
   if (url === "/media?project=P" && method === "GET") {
     return reply(res, 200, { project: { id: "p1", name: "P" }, queued: true, media: [] });
   }
-  if (url === "/media/download" && method === "POST") {
+  if ((url === "/media/download" || url === "/media/edit") && method === "POST") {
     posted = JSON.parse(raw);
     return reply(res, 201, { ...baseJob, status: "queued" });
   }
@@ -157,6 +157,36 @@ describe("mcp server", () => {
     const { text } = await call("download_media", { mediaId: "m1", upscale: "4k", wait: false });
     expect(posted).toEqual({ mediaId: "m1", upscale: "4k" });
     expect(JSON.parse(text)).toEqual({ id: "j1", status: "queued" });
+  });
+
+  it("edit_video passes ingredients, followUp and download", async () => {
+    const { isError, text } = await call("edit_video", {
+      mediaId: "m1",
+      prompt: "sunnier day",
+      ingredients: ["tree.png"],
+      followUp: true,
+      download: true,
+      wait: false,
+    });
+    expect(isError).toBeFalsy();
+    expect(posted).toMatchObject({
+      mediaId: "m1",
+      prompt: "sunnier day",
+      ingredients: ["tree.png"],
+      followUp: true,
+      download: true,
+    });
+    expect(JSON.parse(text)).toEqual({ id: "j1", status: "queued" });
+  });
+
+  it("edit_video rejects more than 3 ingredients", async () => {
+    const { isError } = await call("edit_video", {
+      mediaId: "m1",
+      prompt: "sunnier day",
+      ingredients: ["1", "2", "3", "4"],
+      wait: false,
+    });
+    expect(isError).toBe(true);
   });
 
   it("generate_image with wait=false returns the job id", async () => {

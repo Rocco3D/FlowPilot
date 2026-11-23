@@ -48,6 +48,7 @@ import {
   leaveViewer,
   mediaBaseName,
   resultBaseName,
+  saveFromViewer,
   writeSummary,
 } from "./download.js";
 import type { FlowDriver, FlowJobResult } from "./driver.js";
@@ -64,7 +65,12 @@ import {
 } from "./navigation.js";
 import { fillPrompt } from "./prompt.js";
 import { renameResult } from "./rename.js";
-import { assertFilesExist, attachReferences, planReferences } from "./references.js";
+import {
+  assertFilesExist,
+  attachProjectIngredient,
+  attachReferences,
+  planReferences,
+} from "./references.js";
 import { type ResultItem, snapshotResults, waitForResults } from "./results.js";
 import { PROJECT_PATH_RE, SCENE_PATH_RE, projectUrl, selectors } from "./selectors.js";
 import { runSelftest } from "./selftest.js";
@@ -78,13 +84,14 @@ import { editScene, readState, removeClip, waitSaved } from "./scenes.js";
 import { submitGeneration } from "./submit.js";
 import {
   EDIT_MODEL,
-  attachVideo,
-  extendVideo,
-  openVideo,
-  downloadFrame,
   addClip,
+  attachVideo,
+  downloadFrame,
+  editVideo,
+  extendVideo,
   openScene,
   openSceneOrVideo,
+  openVideo,
   readShownCost,
   saveLastFrame,
   viewerThumbnail,
@@ -424,6 +431,48 @@ export class RealFlowDriver implements FlowDriver {
     const balanceBefore = this.lastBalance?.credits;
     const page = await this.session.page();
     const project = await this.openExistingProject(page, request.project);
+
+    if (request.followUp) {
+      if (request.from !== undefined || request.to !== undefined) {
+        throw new FlowPilotError("invalid_options", "flow.edit.followUpNoSegment");
+      }
+      await openVideo(page, project, request.mediaId);
+      const model = EDIT_MODEL;
+      let cost = 0;
+      let submitted = false;
+      const spend = (shown: number) => {
+        submitted = true;
+        cost = shown;
+        recordSpend({ jobId: job.id, model, credits: cost, at: new Date().toISOString() });
+        onSpend?.(cost);
+      };
+      const outDir = request.outDir ?? config.outputDir;
+      const name = resultBaseName(job.id, 1);
+      try {
+        const mediaId = await editVideo(page, request, spend);
+        let filePath = "";
+        if (request.download) {
+          onProgress?.("downloading");
+          const file = await saveFromViewer(page, path.join(outDir, name), request.upscale);
+          filePath = file.path;
+        }
+        const result: JobResult = { path: filePath, type: "video", mediaId };
+        return {
+          results: [result],
+          credits: cost,
+          modelUsed: model,
+          ...(await this.readSpend(page, job.id, balanceBefore)),
+        };
+      } catch (error) {
+        if (!submitted) throw error;
+        throw new FlowPilotError(
+          error instanceof FlowPilotError ? error.code : "post_submit_failed",
+          "flow.edit.failedAfterSubmit",
+          { reason: error instanceof Error ? error.message : String(error), url: page.url() },
+        );
+      }
+    }
+
     // The panel of "+" shows titles only: the video is told apart by its thumbnail id.
     const video = {
       title: await openVideo(page, project, request.mediaId),
@@ -437,6 +486,11 @@ export class RealFlowDriver implements FlowDriver {
       JobRequest.parse({ type: "video", prompt: request.prompt, model: EDIT_MODEL }),
     );
     await attachVideo(page, video, request.from, request.to);
+    if (request.ingredients) {
+      for (const ingredient of request.ingredients) {
+        await attachProjectIngredient(page, ingredient);
+      }
+    }
     // The cost depends on the segment, so it is read with the video in the prompt box.
     const cost = await readShownCost(page);
     await fillPrompt(page, request.prompt);
@@ -448,25 +502,33 @@ export class RealFlowDriver implements FlowDriver {
     let items: ResultItem[] = [];
     try {
       items = await waitForResults(page, "video", before, 1);
-      onProgress?.("downloading");
-      // waitForResults gives exactly the one result asked for.
-      const file = await downloadResult(page, items[0] as ResultItem, {
-        type: "video",
-        upscale: request.upscale,
-        outDir: request.outDir ?? config.outputDir,
-        jobId: job.id,
-        n: 1,
-      });
+      const mediaId = items[0]?.mediaId;
+      if (!mediaId) {
+        throw new FlowPilotError("media_id_missing", "flow.edit.mediaIdMissing");
+      }
+      let filePath = "";
+      let note: string | undefined;
+      if (request.download) {
+        onProgress?.("downloading");
+        const file = await downloadResult(page, items[0] as ResultItem, {
+          type: "video",
+          upscale: request.upscale,
+          outDir: request.outDir ?? config.outputDir,
+          jobId: job.id,
+          n: 1,
+        });
+        filePath = file.path;
+        if (file.original) {
+          note = t("flow.download.originalInstead", { files: path.basename(file.path) });
+        }
+      }
+      const result: JobResult = { path: filePath, type: "video", mediaId };
       return {
-        results: [
-          { path: file.path, type: "video", ...(file.mediaId ? { mediaId: file.mediaId } : {}) },
-        ],
+        results: [result],
         credits: cost,
         modelUsed: model,
         ...(await this.readSpend(page, job.id, balanceBefore)),
-        ...(file.original
-          ? { note: t("flow.download.originalInstead", { files: path.basename(file.path) }) }
-          : {}),
+        ...(note ? { note } : {}),
       };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

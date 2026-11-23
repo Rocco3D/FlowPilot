@@ -89,7 +89,7 @@ export type CharacterRequest = z.infer<typeof CharacterRequest>;
  * of the project; `extend` adds a clip with Veo 3.1 Lite after a Veo video, making a scene of the two, or after the
  * last clip of a scene. Flow shows no cost for either.
  */
-export const VideoEditFields = z.object({
+export const VideoEditBase = z.object({
   mediaId: z.string().min(1),
   prompt: z.string().min(1),
   project: z.string().optional(),
@@ -101,16 +101,43 @@ export const VideoEditFields = z.object({
    */
   from: z.number().min(0).optional(),
   to: z.number().positive().optional(),
+  /** Project assets attached to the edit prompt as ingredients; Flow accepts at most 3. */
+  ingredients: z.array(z.string().min(1)).max(3).optional(),
+  /** Continues from the last turn in Flow's video edit history. */
+  followUp: z.boolean().optional(),
+  /** Downloads the resulting video at the end of the edit job. */
+  download: z.boolean().optional(),
 });
-export type VideoEditFields = z.infer<typeof VideoEditFields>;
-/** Flow exports a scene in one quality only, so an extension has no `upscale`; it has no segment either. */
-export const ExtendFields = VideoEditFields.omit({ upscale: true, from: true, to: true }).extend({
+export const ExtendFields = VideoEditBase.omit({
+  upscale: true,
+  from: true,
+  to: true,
+  ingredients: true,
+  followUp: true,
+}).extend({
   /** Downloads the scene at the end; an extension of a single video always downloads it. */
   download: z.boolean().optional(),
 });
 export type ExtendFields = z.infer<typeof ExtendFields>;
+
+const followUpNoSegmentCheck = (data: { followUp?: boolean; from?: number; to?: number }) =>
+  !(data.followUp && (data.from !== undefined || data.to !== undefined));
+const followUpNoSegmentParams = {
+  message: "follow_up_no_segment",
+  path: ["followUp"],
+};
+
+export const VideoEditFields = VideoEditBase.refine(
+  followUpNoSegmentCheck,
+  followUpNoSegmentParams,
+);
+export type VideoEditFields = z.infer<typeof VideoEditFields>;
+
 export const VideoEditRequest = z.union([
-  VideoEditFields.extend({ type: z.literal("edit") }),
+  VideoEditBase.extend({ type: z.literal("edit") }).refine(
+    followUpNoSegmentCheck,
+    followUpNoSegmentParams,
+  ),
   ExtendFields.extend({ type: z.literal("extend") }),
 ]);
 export type VideoEditRequest = z.infer<typeof VideoEditRequest>;

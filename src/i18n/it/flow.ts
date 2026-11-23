@@ -46,10 +46,14 @@ export default {
   "refs.framesExclusive": "I fotogrammi non si possono combinare con ingredienti o personaggi.",
   "refs.dialogNotOpen": "La finestra Flow per aggiungere i media non si è aperta.",
   "refs.framePanelNotOpen": "Il selettore di fotogrammi di Flow non si è aperto o non si è chiuso.",
+  "refs.framePanelNoSearch":
+    "Il pannello di selezione degli asset in Flow non consente la ricerca degli asset del progetto.",
+  "refs.searchFillFailed": "Impossibile digitare il nome dell'asset nel campo di ricerca di Flow.",
   "refs.frameNotFilled":
     "Lo slot del fotogramma {slot} è ancora vuoto dopo aver scelto l'immagine.",
   "refs.uploadFailed": "Flow non ha accettato il file caricato {path}.",
   "refs.characterNotFound": "Nessun personaggio Flow salvato si chiama {name}.",
+  "refs.assetNotFound": "L'asset '{name}' non è stato trovato tra gli asset del progetto.",
   "refs.notAttached":
     "Mi aspettavo {expected} nuovi riferimenti nell'area del prompt ma ne ho trovati {found}.",
   "refs.rightsNotAccepted":
@@ -92,6 +96,12 @@ export default {
     "Il video dura {length} s: il tratto da {from} s a {to} s deve finire entro la sua durata e durare al più {max} s.",
   "edit.segmentNotSet": "Flow non ha tagliato il video al tratto richiesto.",
   "edit.videoNotInPanel": 'Il pannello "+" del prompt box non mostra il video {title}.',
+  "edit.mediaIdMissing": "Impossibile determinare l'ID media del video modificato.",
+  "edit.followUpNoSegment":
+    "Le modifiche follow-up non supportano la specifica di segmenti temporali (--from/--to).",
+  "edit.followUpNotSelected":
+    "Impossibile selezionare l'ultimo turno della cronologia per la modifica follow-up.",
+  "edit.noHistory": "Nessun passaggio della cronologia trovato da cui proseguire.",
   "scene.notFound": "Flow non mostra nessuna scena con id {id} nel progetto {project}.",
   "scene.noScale": "Non riesco a leggere la scala dei tempi della timeline della scena.",
   "scene.trimTooLong": "La clip {n} dura {seconds} s: il taglio non ne lascerebbe niente.",

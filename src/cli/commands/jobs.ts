@@ -18,7 +18,9 @@ export function formatJob(job: Job): string {
     lines.push(t("cli.job.error", { code: job.error.code, message: job.error.message }));
     if (job.error.detail) lines.push(t("cli.job.errorDetail", { value: job.error.detail }));
   }
-  for (const r of job.results) lines.push(t("cli.job.file", { value: r.path }));
+  for (const r of job.results) {
+    if (r.path) lines.push(t("cli.job.file", { value: r.path }));
+  }
   return lines.join("\n");
 }
 

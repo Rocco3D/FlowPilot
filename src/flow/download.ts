@@ -251,7 +251,7 @@ export const viewerShown = (page: Page) =>
  * of the default never arrives, the original is downloaded instead and `original` says so: Flow offers an upscale it
  * never delivers for the images saved from a character's history.
  */
-async function saveFromViewer(
+export async function saveFromViewer(
   page: Page,
   basePath: string,
   upscale: Upscale | undefined,

@@ -61,7 +61,7 @@ export default {
   "generate.resolutionOption": "Resolution",
   "generate.outputsOption": "Number of outputs",
   "generate.startFrameOption": "Path of the start frame image",
-  "generate.endFrameOption": "Path of the end frame image",
+  "generate.endFrameOption": "Path of the end frame image; Flow accepts it only with --start-frame",
   "generate.ingredientOption": "Paths of ingredient images",
   "generate.characterOption": "Character names",
   "generate.characterProjectOption":
@@ -85,7 +85,7 @@ export default {
   "videoEdit.idArgument": "Id of the video in Flow, from the media list or from a job's results",
   "videoEdit.projectOption": "Flow project the video is in; left out, the most recent project",
   "edit.description":
-    "Change a video already in Flow, or a segment of it, with Omni 1.1 Flash and download the new video",
+    "Change a video already in Flow, or a segment of it, with Omni 1.1 Flash (use --download to download the new video)",
   "extend.description":
     "Extend a Veo video already in Flow with an 8 s clip and download the scene",
   "continue.description": "Continue a video already in Flow: its last frame starts a new video",
@@ -104,6 +104,10 @@ export default {
     "Start of the segment to edit, in seconds from the beginning of the video (default 0)",
   "edit.toOption":
     "End of the segment to edit, in seconds; at most 10 s after --from (default: 10 s after --from or the end)",
+  "edit.ingredientOption":
+    "Ingredient from the project (name or media id) to attach to the edit prompt; repeatable, at most 3",
+  "edit.followUpOption": "Continue from the last turn in Flow's video edit history",
+  "edit.downloadOption": "Download the resulting video at the end of the edit job",
   "extend.downloadOption":
     "Download the scene at the end (the extension of a single video is always downloaded)",
   "addClip.description":
