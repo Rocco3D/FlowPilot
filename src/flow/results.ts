@@ -4,6 +4,7 @@ import type { JobType } from "../core/schemas.js";
 import {
   BANNER_ALERT_CSS,
   BANNER_EXCLUDED_CSS,
+  FAILED_TILE_RE,
   FAILURE_PATTERNS,
   FLOW_IMAGE_RE,
   LEGACY_MEDIA_RE,
@@ -37,6 +38,7 @@ export interface ImgInfo {
 export interface ResultsSnapshot {
   ids: Set<string>;
   failures: Set<string>;
+  failedTiles: number;
 }
 
 const POLL_MS = 1500;
@@ -166,12 +168,27 @@ export const readFailure = async (page: Page) =>
     ),
   );
 
+/** How many tiles say their video failed: Flow writes it inside the tile, where banners are not looked for. */
+const countFailedTiles = (page: Page) =>
+  page.evaluate((source) => {
+    const re = new RegExp(source, "i");
+    let count = 0;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (re.test(node.textContent ?? "") && !node.parentElement?.closest("[contenteditable]")) {
+        count += 1;
+      }
+    }
+    return count;
+  }, FAILED_TILE_RE.source);
+
 /** Records what is on the page before submitting, so only new results and banners count. */
 export async function snapshotResults(page: Page, type: JobType): Promise<ResultsSnapshot> {
   const failure = await readFailure(page);
   return {
     ids: new Set((await readResults(page, type)).map((r) => r.id)),
     failures: new Set(failure ? [failure.code] : []),
+    failedTiles: await countFailedTiles(page),
   };
 }
 
@@ -194,6 +211,9 @@ export async function waitForResults(
     const failure = await readFailure(page);
     if (failure && !before.failures.has(failure.code)) {
       throw new FlowPilotError(failure.code, failure.key);
+    }
+    if ((await countFailedTiles(page)) > before.failedTiles) {
+      throw new FlowPilotError("generation_failed", "flow.gen.failed");
     }
     await page.waitForTimeout(POLL_MS);
   }

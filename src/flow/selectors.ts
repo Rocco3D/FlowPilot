@@ -35,6 +35,10 @@ export const LEGACY_MEDIA_RE = /media\.getMediaUrlRedirect/;
 export const LEGACY_NAME_RE = /[?&]name=([0-9a-f-]+)/i;
 export const EDIT_PATH_RE = /\/edit\/([0-9a-f-]+)/i;
 export const GATED_TIER_RE = /upgrade/i;
+/** Note under a model menu item's name, e.g. "Leaving Dec 5"; it is not part of the name. */
+export const MODEL_ITEM_CAPTION_CSS = ".caption";
+/** Text Flow shows inside the tile of a video that failed: "Sorry, this video failed to generate." */
+export const FAILED_TILE_RE = /failed to generate/i;
 
 /** Failure banner text -> error code and i18n key, checked in order. */
 export const FAILURE_PATTERNS: { code: string; key: string; re: RegExp }[] = [
@@ -159,9 +163,8 @@ export const selectors = {
     locate: (page) => page.getByRole("button", { name: /back button/i }),
   },
   agentToggle: {
-    describe: 'Composer button named exactly "Agent" (aria-pressed true when agent mode is on)',
-    locate: (page) =>
-      page.locator("flow-prompt-box").getByRole("button", { name: "Agent", exact: true }),
+    describe: 'Switch "Flow Agent" next to the composer (aria-pressed true when agent mode is on)',
+    locate: (page) => page.getByRole("button", { name: "Flow Agent", exact: true }),
   },
   agentPanel: {
     describe: "Agent chat side panel (flow-agent-panel); replaces flow-prompt-box while open",
@@ -197,11 +200,16 @@ export const selectors = {
     locate: (page) => page.getByText(CREDITS_RE),
   },
   modelDropdown: {
-    describe: "Model dropdown button (arrow_drop_down), not the settings trigger",
-    locate: (page) =>
-      page
-        .locator(`button:not([aria-label="${SETTINGS_TRIGGER_LABEL}"])`)
-        .filter({ hasText: /arrow_drop_down/ }),
+    describe: 'Model dropdown button "Select model family" in the settings popover',
+    locate: (page) => page.locator('button[aria-label="Select model family"]'),
+  },
+  aspectRatioMenu: {
+    describe: 'Image mode ratio dropdown "Aspect ratio: 16:9" in the settings popover',
+    locate: (page) => page.locator('button[aria-label^="Aspect ratio"]'),
+  },
+  lengthSlider: {
+    describe: 'Video length slider "Length" of models without duration chips, e.g. Omni 1.2 Flash',
+    locate: (page) => page.locator('input[type="range"][aria-label="Length"]'),
   },
   modelMenuItems: {
     describe: "Items of the open model menu",
@@ -453,6 +461,9 @@ export const ratioChip = (page: Page, ratio: string) =>
   chip(page, new RegExp(`^${RATIO_ICON[ratio]}`));
 export const resolutionChips = (page: Page) => chip(page, RESOLUTION_CHIP_RE);
 export const durationChips = (page: Page) => chip(page, DURATION_CHIP_RE);
+/** Item of the open image ratio menu, e.g. "4:3 TV". */
+export const ratioMenuItem = (page: Page, ratio: string) =>
+  page.getByRole("menuitemradio").filter({ hasText: new RegExp(`^${ratio}\\b`) });
 export const outputChip = (page: Page, n: number) => chip(page, new RegExp(`^x${n}$`));
 
 const CONTAINER_XPATH =

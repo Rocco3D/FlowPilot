@@ -9,6 +9,7 @@ import {
   modeButton,
   outputChip,
   ratioChip,
+  ratioMenuItem,
   resolutionChips,
   selectors,
   subModeChip,
@@ -130,6 +131,63 @@ async function setFramesMode(page: Page, on: boolean): Promise<void> {
   if ((await isChecked(frames)) !== on) {
     throw optionNotAvailable("input mode", on ? "frames" : "ingredients", []);
   }
+}
+
+/**
+ * How the duration is set: by clicking its chip, with the "Length" slider, or not at all for a model with a single
+ * length. Such a model shows neither, only its length in the settings pill (`shown`); any other length fails,
+ * offering that one.
+ */
+export function durationStep(
+  wanted: number,
+  chips: string[],
+  slider: boolean,
+  shown: number | undefined,
+): "chip" | "slider" | "fixed" {
+  if (chips.length > 0) return "chip";
+  if (slider) return "slider";
+  if (shown === wanted) return "fixed";
+  throw optionNotAvailable("duration", `${wanted}s`, shown ? [`${shown}s`] : []);
+}
+
+/** Sets the "Length" slider to one of its positions; the settings pill shows the length it stands for. */
+export async function setSliderPosition(slider: Locator, position: number): Promise<void> {
+  await slider.evaluate((el, value) => {
+    const input = el as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, String(position));
+}
+
+/** Moves the "Length" slider until the settings pill shows `wanted` seconds; otherwise fails, listing the lengths. */
+export async function setLength(page: Page, wanted: number): Promise<void> {
+  const slider = selectors.lengthSlider.locate(page).first();
+  const min = Number(await slider.getAttribute("min"));
+  const max = Number(await slider.getAttribute("max"));
+  const offered: string[] = [];
+  for (let position = min; position <= max; position += 1) {
+    await setSliderPosition(slider, position);
+    await page.waitForTimeout(300);
+    const length = (await readSettingsTrigger(page)).durationSec;
+    if (length === wanted) return;
+    if (length !== undefined) offered.push(`${length}s`);
+  }
+  await dismissOverlays(page).catch(() => undefined);
+  throw optionNotAvailable("duration", `${wanted}s`, offered);
+}
+
+/** Image mode lists its ratios in a menu ("4:3 TV"); video mode shows them as chips. */
+async function pickRatioFromMenu(page: Page, ratio: string): Promise<void> {
+  await clickRobust(selectors.aspectRatioMenu.locate(page).first());
+  const items = page.getByRole("menuitemradio");
+  await items
+    .first()
+    .waitFor({ state: "visible", timeout: 3000 })
+    .catch(() => undefined);
+  const offered = async () => (await visibleTexts(items)).map((text) => text.split(" ")[0] ?? text);
+  await pick(page, "ratio", ratio, ratioMenuItem(page, ratio), offered);
+  await openSettings(page);
 }
 
 /** Clicks `target` if it is present and enabled; otherwise throws `option_not_available`. */
@@ -258,7 +316,9 @@ export async function applySettings(
     ? await chooseModel(page, request.model, options.allowModelReplacement === true)
     : {};
   const wantedModel = replaced ?? request.model;
-  if (request.ratio) {
+  if (request.ratio && (await usable(selectors.aspectRatioMenu.locate(page)))) {
+    await pickRatioFromMenu(page, request.ratio);
+  } else if (request.ratio) {
     const ratios = Object.keys(RATIO_ICON);
     const offered = async () => {
       const found: string[] = [];
@@ -274,7 +334,18 @@ export async function applySettings(
   if (request.duration) {
     const all = durationChips(page);
     const wanted = `${request.duration}s`;
-    await pick(page, "duration", wanted, exact(all, wanted), all);
+    const chips = await visibleTexts(all);
+    const slider = await usable(selectors.lengthSlider.locate(page));
+    const shown = (await readSettingsTrigger(page)).durationSec;
+    let step: "chip" | "slider" | "fixed";
+    try {
+      step = durationStep(request.duration, chips, slider, shown);
+    } catch (error) {
+      await dismissOverlays(page).catch(() => undefined);
+      throw error;
+    }
+    if (step === "chip") await pick(page, "duration", wanted, exact(all, wanted), all);
+    if (step === "slider") await setLength(page, request.duration);
   }
   await pick(
     page,

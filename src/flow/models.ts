@@ -10,7 +10,7 @@ import {
   resolutionChips,
   selectors,
 } from "./selectors.js";
-import { ensureClassicComposer } from "./settings-apply.js";
+import { ensureClassicComposer, setLength, setSliderPosition } from "./settings-apply.js";
 import {
   openModelMenu,
   openSettings,
@@ -61,6 +61,23 @@ async function readMenu(page: Page) {
 }
 
 async function ratiosAvailable(page: Page): Promise<string[]> {
+  // Image mode lists its ratios in a menu ("4:3 TV"); video mode shows them as chips.
+  const menu = selectors.aspectRatioMenu.locate(page).first();
+  if (await menu.isVisible().catch(() => false)) {
+    await clickRobust(menu);
+    const items = page.getByRole("menuitemradio");
+    await items
+      .first()
+      .waitFor({ state: "visible", timeout: 3000 })
+      .catch(() => undefined);
+    const texts = await items.filter({ visible: true }).allTextContents();
+    await dismissOverlays(page);
+    await openSettings(page);
+    // Only the ratios a job can ask for: FlowPilot checks the result by the ratio icon of the settings pill.
+    return texts
+      .map((text) => text.trim().split(" ")[0] ?? "")
+      .filter((ratio) => ratio in RATIO_ICON);
+  }
   const found: string[] = [];
   for (const ratio of Object.keys(RATIO_ICON)) {
     const chip = ratioChip(page, ratio).first();
@@ -74,6 +91,15 @@ async function ratiosAvailable(page: Page): Promise<string[]> {
   return found;
 }
 
+/** Positions of the "Length" slider of a model without duration chips; empty when it has none. */
+async function sliderPositions(page: Page): Promise<number[]> {
+  const slider = selectors.lengthSlider.locate(page).first();
+  if (!(await slider.isVisible().catch(() => false))) return [];
+  const min = Number(await slider.getAttribute("min"));
+  const max = Number(await slider.getAttribute("max"));
+  return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+}
+
 async function readModel(
   page: Page,
   kind: JobType,
@@ -85,14 +111,25 @@ async function readModel(
   const ratios = await ratiosAvailable(page);
   const chipRes = await chipTexts(resolutionChips(page));
   const chipDur = (await chipTexts(durationChips(page))).map((s) => Number.parseInt(s, 10));
+  const positions = chipDur.length ? [] : await sliderPositions(page);
+  const sliderDur: number[] = [];
   let credits: ModelInfo["credits"] = (await readCredits(page)) ?? 0;
-  if (chipRes.length + chipDur.length > 0) {
+  if (chipRes.length + chipDur.length + positions.length > 0) {
     // One cost per resolution x duration combination, keyed like "720p-8s".
     const costs: Record<string, number> = {};
     for (const res of chipRes.length ? chipRes : [undefined]) {
       if (res) await pickChip(page, resolutionChips(page), res);
-      for (const dur of chipDur.length ? chipDur : [undefined]) {
-        if (dur) await pickChip(page, durationChips(page), `${dur}s`);
+      const steps = chipDur.length ? chipDur : positions.length ? positions : [undefined];
+      for (const step of steps) {
+        let dur = step;
+        if (step !== undefined && chipDur.length)
+          await pickChip(page, durationChips(page), `${step}s`);
+        if (step !== undefined && positions.length) {
+          await setSliderPosition(selectors.lengthSlider.locate(page).first(), step);
+          await page.waitForTimeout(300);
+          dur = (await readSettingsTrigger(page)).durationSec;
+          if (dur !== undefined && !sliderDur.includes(dur)) sliderDur.push(dur);
+        }
         const cost = await readCredits(page);
         const key = [res, dur ? `${dur}s` : undefined].filter(Boolean).join("-");
         if (cost !== undefined) costs[key] = cost;
@@ -101,7 +138,13 @@ async function readModel(
     credits = costs;
   }
   const resolutions = chipRes.length ? chipRes : trigger.resolution ? [trigger.resolution] : [];
-  const durations = chipDur.length ? chipDur : trigger.durationSec ? [trigger.durationSec] : [];
+  const durations = chipDur.length
+    ? chipDur
+    : sliderDur.length
+      ? sliderDur
+      : trigger.durationSec
+        ? [trigger.durationSec]
+        : [];
   return {
     name: item.name,
     kind,
@@ -136,6 +179,10 @@ async function restore(page: Page, original: TriggerSettings, modelName: string)
     ) {
       await clickRobust(target);
     }
+  }
+  const slider = selectors.lengthSlider.locate(page).first();
+  if (original.durationSec && (await slider.isVisible().catch(() => false))) {
+    await setLength(page, original.durationSec).catch(() => undefined);
   }
   await dismissOverlays(page);
 }
