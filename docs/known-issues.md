@@ -18,6 +18,10 @@ Flow does not offer model Nano Banana 2 with the current settings. Available: Na
 `flowpilot models` prints the list Flow offers (read again after an hour), and is the fastest way to find a name to put in the
 configuration.
 
+A model Flow is about to retire shows a note under its name in the menu, such as `Leaving Dec 5`. The note is not part
+of the name: `flowpilot models` lists the model without it, and `--model` with that name keeps working until Flow
+removes it.
+
 There is one automatic case. When the model a job uses is the one configured as default (`defaultVideoModel` or
 `defaultImageModel`) and Flow offers the **next version of the same name**, FlowPilot uses that one, says so on the
 job result (`note`), updates the configuration once (unless it was changed while the job ran or could not be
@@ -153,7 +157,8 @@ download it with `POST /media/download` or `download_media` instead of generatin
 ## Flow's Agent mode must be off
 
 Flow's Agent mode replaces the prompt composer FlowPilot drives. When it is on, or its chat panel is open, FlowPilot
-closes the panel and turns Agent mode off before reading models or running a job. When it cannot, the job stops with
+closes the panel and turns Agent mode off with the _Flow Agent_ switch before reading models or running a job. The
+switch holds for the whole Flow account, so Agent mode stays off in every project until you turn it on again. When it cannot, the job stops with
 `agent_mode_on` instead of touching a page that is not the one it was written for: turn it off in Flow, then run the
 job again. `flowpilot selftest` checks it without spending credits.
 

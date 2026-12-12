@@ -56,8 +56,9 @@ What a job needs on the project page:
 | Submit button                                                                                           | Starting the generation, and waiting for it to become available again       |
 | Settings trigger                                                                                        | The summary line of the current settings (`Video · 720p · 8s crop_16_9 x1`) |
 | Mode buttons                                                                                            | Video or image mode                                                         |
-| Model dropdown and menu items                                                                           | Reading the available models and choosing one                               |
+| Model dropdown (_Select model family_) and menu items                                                   | Reading the available models and choosing one                               |
 | Output chips (`x1`–`x4`), resolution chips (`720p`, `1080p`), duration chips (`4s`)                     | Reading the settings currently in effect                                    |
+| Ratio chips (video), _Aspect ratio_ menu (image), _Length_ slider                                       | Setting the ratio and the length                                            |
 | Credit line (`Use N credits`)                                                                           | The cost, read before submitting                                            |
 | Add media dialog, ingredient chips, frame slots                                                         | Reference images, characters, start and end frames                          |
 | Viewer _Download media_ button                                                                          | Downloading each result                                                     |
@@ -111,6 +112,18 @@ asked for, so a request that silently ran with another model is a failure, not a
 
 ## What the page does that matters
 
+- **The _Flow Agent_ switch** next to the composer turns Agent mode on for the whole account, not one project. While
+  it is on, the classic settings are hidden: FlowPilot turns it off, and it stays off.
+- **A model Flow is retiring** has a note under its name in the model menu (`Leaving Dec 5`), in its own element.
+  FlowPilot reads the name without it, the way the model dropdown shows it once the model is selected.
+- **The length of a video** is set in one of three ways, depending on the model: duration chips, a _Length_ slider
+  (Omni 1.2 Flash, 3 to 10 seconds), or nothing at all for a model with a single length, such as Veo 3.1 - Lite
+  (8 seconds), whose length shows only in the settings trigger. A length the model does not have fails with
+  `option_not_available`, which names the lengths it has.
+- **The ratio of an image** is chosen from the _Aspect ratio_ menu, which lists more ratios than FlowPilot reads back
+  from the settings trigger: FlowPilot accepts 16:9, 9:16, 4:3, 1:1 and 3:4, and `flowpilot models` lists only those.
+- **A video that fails** shows "Sorry, this video failed to generate." inside its own tile, not in a banner: a new
+  tile with that text ends the job with `generation_failed`.
 - **The quality menu ignores the mouse** on its upscaled items: a click does nothing. FlowPilot selects the item from
   the keyboard, which works for every item.
 - **A quality the plan does not include** is marked _Upgrade_, shown disabled, or missing. FlowPilot never picks it:
@@ -151,7 +164,8 @@ asked for, so a request that silently ran with another model is a failure, not a
 
 ## What it does not do
 
-- **Agent mode**: not driven. It is detected, and if it cannot be turned off the job fails with `agent_mode_on`.
+- **Agent mode**: not driven. The _Flow Agent_ switch is turned off, and if it cannot be the job fails with
+  `agent_mode_on`.
 - **Renaming results in Flow** without being asked: Flow reuses titles and makes them unreadable, and a job renames its
   results to `<project>-<file>` only with `renameInFlow`. On the grid, the _More options_ button of a result shows
   only while the pointer is on its tile; _Rename_ turns its title into a field, and the new title is saved with Enter.

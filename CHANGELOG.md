@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.1.6] - 2026-11-23
+## [0.1.6] - 2026-12-12
 
 ### Added
 
@@ -37,8 +37,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The media list failed when the first tile of the project was a character, which opens its editor instead of the viewer
 - Jobs with an ingredient or a start or end frame failed with `references_not_attached` although Flow had attached the image: Flow now shows attached images differently, and FlowPilot did not count them
 - An upload that Flow took more than 30 seconds to finish failed with `references_not_attached` ("Flow did not accept the uploaded file") although the file reached Flow: the job now waits as long as Flow shows the upload in progress, for at most 3 minutes
-- Choosing an image already in the project as an ingredient or a frame could fail with an internal error (`locator.click: Timeout` on _Add to prompt_): Flow attaches the image and closes its panel by itself, and the job clicked the button while the panel was closing
-- Models Flow marks as retiring ("Leaving Dec 5": Veo 3.1 - Fast, Veo 3.1 - Quality, Omni 1.1 Flash) could not be chosen by name: `models` lists them without the mark, and a job asking for them by that name works
+- Choosing an image as an ingredient or a frame, already in the project or just uploaded, could fail with an internal error (`locator.click: Timeout` on _Add to prompt_): Flow attaches the image and closes its panel by itself, and the job clicked the button while the panel was closing
+- Models Flow marks as retiring ("Leaving Dec 5": Veo 3.1 - Fast, Veo 3.1 - Quality, Omni 1.1 Flash) could not be chosen by name: the note is read apart from the name, so `models` lists them without it, and a job asking for them by that name works
+- Every job and `models` failed with `settings_not_open` since Flow renamed its Agent mode switch to _Flow Agent_: FlowPilot did not find it, left Agent mode on, and Flow hid the settings
+- In image mode the model menu did not open (`model_menu_not_open`), since Flow added an _Aspect ratio_ menu next to it; the ratio of an image is now chosen from that menu
+- `--duration` failed with `option_not_available` ("Available: none") on models without duration chips: Veo 3.1 - Lite, which has a single length, and Omni 1.2 Flash, which sets its length with a slider from 3 to 10 seconds. Both work now, a length the model does not have fails naming the ones it has, and `models` lists the lengths and costs of the slider
+- A video that Flow fails to generate ("Sorry, this video failed to generate.", inside its tile) ends the job with `generation_failed` instead of waiting until `generation_timeout`
 
 ## [0.1.5] - 2026-10-23
 
