@@ -29,19 +29,74 @@ export function projectIdFromHref(href: string, base: string): string | undefine
   }
 }
 
-export async function openHome(page: Page): Promise<void> {
-  await page.goto(HOME_URL, { waitUntil: "domcontentloaded" });
-  // Either the signed-in home, a project, or a sign-in wall; a timeout is not an error here.
-  await selectors.newProjectButton
-    .locate(page)
-    .or(selectors.promptBox.locate(page))
-    .or(selectors.signInButton.locate(page))
+function isHomeUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname === "/" && /flow\.google\.com$/.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+async function waitForHome(page: Page): Promise<void> {
+  const projectsTab = selectors.projectsTab.locate(page).first();
+  const newProject = selectors.newProjectButton.locate(page).first();
+  const promptBox = selectors.promptBox.locate(page).first();
+  const signIn = selectors.signInButton.locate(page).first();
+  // Either the signed-in home (tabbed or classic), a project, or a sign-in wall; a timeout is not an error here.
+  await projectsTab
+    .or(newProject)
+    .or(promptBox)
+    .or(signIn)
     .first()
     .waitFor({ state: "visible", timeout: 20000 })
     .catch(() => undefined);
+  // On the tabbed home, "Quick Flows" renders a prompt box on "/"; if it mounts before the tab bar, wait briefly
+  // for the "Projects" tab (or "New project") so openHome does not skip switching tabs.
+  if (
+    isHomeUrl(page.url()) &&
+    !(await projectsTab.isVisible().catch(() => false)) &&
+    !(await newProject.isVisible().catch(() => false)) &&
+    !(await signIn.isVisible().catch(() => false)) &&
+    (await promptBox.isVisible().catch(() => false))
+  ) {
+    await projectsTab
+      .or(newProject)
+      .first()
+      .waitFor({ state: "visible", timeout: 5000 })
+      .catch(() => undefined);
+  }
 }
 
-/** Signed in when the home shows "New project" or a project shows the prompt box. */
+/**
+ * Switches the home screen to its "Projects" tab when Flow shows the "Quick Flows" | "Projects" tabs.
+ * Classic homes without tabs are left untouched.
+ */
+async function ensureProjectsTab(page: Page): Promise<void> {
+  const projectsTab = selectors.projectsTab.locate(page).first();
+  if (!(await projectsTab.isVisible().catch(() => false))) return;
+  const selected = await projectsTab
+    .getAttribute("aria-selected", { timeout: 1000 })
+    .catch(() => null);
+  if (selected !== "true") {
+    await clickRobust(projectsTab);
+  }
+  await selectors.newProjectButton
+    .locate(page)
+    .or(selectors.projectLinks.locate(page))
+    .or(selectors.projectsError.locate(page))
+    .first()
+    .waitFor({ state: "visible", timeout: 15000 })
+    .catch(() => undefined);
+}
+
+export async function openHome(page: Page): Promise<void> {
+  await page.goto(HOME_URL, { waitUntil: "domcontentloaded" });
+  await waitForHome(page);
+  await ensureProjectsTab(page);
+}
+
+/** Signed in when the home shows "New project" or Flow shows a prompt box. */
 export async function isSignedIn(page: Page): Promise<boolean> {
   if (/accounts\.google\.com/.test(page.url())) return false;
   for (const def of [selectors.newProjectButton, selectors.promptBox]) {
@@ -123,11 +178,11 @@ export async function listProjects(page: Page): Promise<ProjectRef[]> {
  */
 export async function deleteProject(page: Page, ref: string): Promise<ProjectRef> {
   // The CLI has just listed the projects: a home already open is not loaded again.
-  if (
-    new URL(page.url()).pathname !== "/" ||
-    !/flow\.google\.com$/.test(new URL(page.url()).hostname)
-  ) {
+  if (!isHomeUrl(page.url())) {
     await openHome(page);
+  } else {
+    await waitForHome(page);
+    await ensureProjectsTab(page);
   }
   const target = pickProject(await listProjects(page), ref);
   await clickRobust(projectDeleteButton(page, target.id));

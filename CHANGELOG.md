@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-15
+
+### Fixed
+
+- `flowpilot projects`, `GET /projects`, `list_projects`, `--new-project`, `delete-project`, `doctor` and `selftest` failed since Flow added the _Quick Flows_ and _Projects_ tabs to its home page: Flow opens on _Quick Flows_ with a prompt box and hides _New project_ and the project list until _Projects_ is clicked. FlowPilot now switches to the _Projects_ tab when present and leaves accounts without home tabs untouched
+
 ## [0.1.6] - 2026-12-12
 
 ### Added

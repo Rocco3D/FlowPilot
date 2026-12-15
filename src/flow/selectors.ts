@@ -128,6 +128,10 @@ const chip = (page: Page, text: RegExp) =>
   page.locator("button, [role=radio]").filter({ hasText: text });
 
 export const selectors = {
+  projectsTab: {
+    describe: 'Home tab "Projects" (beside "Quick Flows")',
+    locate: (page) => page.getByRole("tab", { name: /projects/i }),
+  },
   newProjectButton: {
     describe: 'Home button "New project"',
     locate: (page) => page.getByRole("button", { name: /new project/i }),
