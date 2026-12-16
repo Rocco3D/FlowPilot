@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-16
+
+### Fixed
+
+- `flowpilot projects`, `GET /projects` and `list_projects` listed no projects, and jobs, `--new-project`, `delete-project` and `selftest` could not open or create a project, since Flow's home page opens on its new _Quick Flows_ tab, which hides _New project_ and the projects. FlowPilot now switches to the _Projects_ tab
+
+### Security
+
+- Locked dependencies updated to versions without known vulnerabilities
+
 ## [0.1.6] - 2026-12-12
 
 ### Added

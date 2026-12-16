@@ -4,6 +4,9 @@
 
 # FlowPilot
 
+> [!WARNING]
+> After Google Flow's latest update, FlowPilot no longer guarantees correct operation. I am working on updating it with all of Flow's latest changes and will publish an updated, working version as soon as possible. Thanks to everyone who has taken part.
+
 FlowPilot is a local service that drives Google Flow (AI image and video generation) through your own logged-in Chrome, using your own Flow subscription credits. It is usable from a CLI (`flowpilot`), a local HTTP API (127.0.0.1 only, protected by a token) and an MCP server for AI assistants (Claude Code, Codex, Cursor and others).
 
 **Status:** beta

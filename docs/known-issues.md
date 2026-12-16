@@ -3,6 +3,17 @@
 What FlowPilot cannot do, and what it does when the Flow page changes underneath it. Everything here is something
 a user can run into; the work still on the list lives in the repository issues.
 
+## Flow's December 2026 redesign
+
+Flow changed its pages again in December 2026, and FlowPilot does not yet follow every change:
+
+- Listing, creating and changing characters (`flowpilot characters` and `character`, `GET /characters`,
+  `POST /characters` and their MCP tools) fails with an internal error: the project's side bar now shows icons only,
+  and FlowPilot does not find its _Characters_ button.
+- `delete-project` once reported a project as deleted while Flow kept it. Check with `flowpilot projects`, and
+  delete it again if it is still listed.
+- Video jobs and the commands on videos already in Flow have not been tried since the redesign.
+
 ## Flow renames or retires models
 
 This is the one that breaks jobs most often. Model names are not stable: `Nano Banana 2` became `Nano Banana 2.1`,
