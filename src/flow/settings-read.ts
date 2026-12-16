@@ -8,6 +8,7 @@ export interface TriggerSettings {
   model?: string;
   resolution?: string;
   durationSec?: number;
+  thinking?: string;
   ratio?: string;
   outputs?: number;
 }

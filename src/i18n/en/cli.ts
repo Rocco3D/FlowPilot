@@ -59,6 +59,7 @@ export default {
   "generate.ratioOption": "Aspect ratio",
   "generate.durationOption": "Duration in seconds",
   "generate.resolutionOption": "Resolution",
+  "generate.thinkingOption": "Thinking level: low, medium, or high",
   "generate.outputsOption": "Number of outputs",
   "generate.startFrameOption": "Path of the start frame image",
   "generate.endFrameOption": "Path of the end frame image; Flow accepts it only with --start-frame",

@@ -45,14 +45,15 @@ const WAIT =
   "result file paths; if the job is still running it returns { still_running: true, id, status } with no error, " +
   "because the job is still going: call get_job in a minute, or pass wait=false to only get the job id back.";
 
-const common = JobRequest.omit({ type: true, modelFromConfig: true }).shape;
+const common = JobRequest.omit({ type: true, modelFromConfig: true });
 // `outputs` loses the schema default on purpose: the SDK fills defaults in before we see the arguments, and a filled
 // in 1 would hide the configured `outputs` from the service.
-const generateShape = {
-  ...common,
+const generateTail = {
   outputs: z.number().int().min(1).max(4).optional(),
   wait: z.boolean().default(true),
 };
+const videoShape = { ...common.omit({ thinking: true }).shape, ...generateTail };
+const imageShape = { ...common.shape, ...generateTail };
 
 /** The only settings an assistant may write: `port` and the API token are not there. */
 const WRITABLE_KEYS = ["defaultVideoModel", "defaultImageModel", "outputs", "locale"] as const;
@@ -150,15 +151,15 @@ export function createMcpServer(
   tool(
     "generate_video",
     `Generate a video with Google Flow. ${COSTS} ${CONFIRM} ${PROJECT} ${RENAME} ${WAIT}`,
-    generateShape,
+    videoShape,
     async ({ wait, ...req }) =>
       finish(await client.createJob(JobRequest.parse({ ...req, type: "video" })), wait),
   );
 
   tool(
     "generate_image",
-    `Generate an image with Google Flow. ${COSTS} ${PROJECT} ${RENAME} ${WAIT}`,
-    generateShape,
+    `Generate an image with Google Flow. \`thinking\` ("low", "medium", or "high") sets the thinking level on image models that offer it (e.g. Nano Banana 3). ${COSTS} ${PROJECT} ${RENAME} ${WAIT}`,
+    imageShape,
     async ({ wait, ...req }) =>
       finish(await client.createJob(JobRequest.parse({ ...req, type: "image" })), wait),
   );

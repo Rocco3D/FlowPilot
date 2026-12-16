@@ -74,6 +74,12 @@ With `flowpilot login --wait` the command waits until you close the window, then
 flowpilot image --prompt "A serene landscape at sunset" --model "Nano Banana 2.1" --ratio 1:1
 ```
 
+For image models that offer thinking levels (such as Nano Banana 3), pass `--thinking low|medium|high`:
+
+```bash
+flowpilot image --prompt "A serene landscape at sunset" --model "Nano Banana 3" --thinking high --ratio 16:9
+```
+
 ### Video generation
 
 ```bash

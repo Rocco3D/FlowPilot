@@ -74,6 +74,12 @@ Con `flowpilot login --wait` il comando aspetta che chiudi la finestra, poi cont
 flowpilot image --prompt "Un paesaggio tranquillo al tramonto" --model "Nano Banana 2.1" --ratio 1:1
 ```
 
+Per i modelli d'immagine che offrono livelli di ragionamento (come Nano Banana 3), passa `--thinking low|medium|high`:
+
+```bash
+flowpilot image --prompt "Un paesaggio tranquillo al tramonto" --model "Nano Banana 3" --thinking high --ratio 16:9
+```
+
 ### Generazione di video
 
 ```bash

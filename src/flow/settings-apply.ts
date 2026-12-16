@@ -5,6 +5,7 @@ import { t } from "../i18n/index.js";
 import { clickRobust, dismissOverlays } from "./overlays.js";
 import {
   RATIO_ICON,
+  checkedThinkingChip,
   durationChips,
   modeButton,
   outputChip,
@@ -13,6 +14,8 @@ import {
   resolutionChips,
   selectors,
   subModeChip,
+  thinkingChip,
+  thinkingChips,
 } from "./selectors.js";
 import {
   openModelMenu,
@@ -31,6 +34,7 @@ export interface WantedSettings {
   outputs: number;
   resolution?: string;
   durationSec?: number;
+  thinking?: string;
 }
 
 /** Flow's "Agent" mode hides the classic settings popover; turn it off if it is on. */
@@ -71,6 +75,7 @@ export function diffSettings(wanted: WantedSettings, actual: TriggerSettings): s
     ["outputs", wanted.outputs, actual.outputs],
     ["resolution", wanted.resolution, actual.resolution],
     ["duration", wanted.durationSec, actual.durationSec],
+    ["thinking", wanted.thinking?.toLowerCase(), actual.thinking?.toLowerCase()],
   ];
   const diffs = rows
     .filter(([, want, got]) => want !== undefined && want !== got)
@@ -188,6 +193,14 @@ async function pickRatioFromMenu(page: Page, ratio: string): Promise<void> {
   const offered = async () => (await visibleTexts(items)).map((text) => text.split(" ")[0] ?? text);
   await pick(page, "ratio", ratio, ratioMenuItem(page, ratio), offered);
   await openSettings(page);
+}
+
+/** Reads the active thinking level radio inside the open settings popover (the trigger pill omits it). */
+async function readThinkingLevel(page: Page): Promise<string | undefined> {
+  const checked = checkedThinkingChip(page).first();
+  if (!(await checked.isVisible().catch(() => false))) return undefined;
+  const text = (await checked.textContent().catch(() => null))?.trim();
+  return text ? text.toLowerCase() : undefined;
 }
 
 /** Clicks `target` if it is present and enabled; otherwise throws `option_not_available`. */
@@ -347,6 +360,15 @@ export async function applySettings(
     if (step === "chip") await pick(page, "duration", wanted, exact(all, wanted), all);
     if (step === "slider") await setLength(page, request.duration);
   }
+  if (request.thinking) {
+    await pick(
+      page,
+      "thinking",
+      request.thinking,
+      thinkingChip(page, request.thinking),
+      thinkingChips(page),
+    );
+  }
   await pick(
     page,
     "outputs",
@@ -358,6 +380,7 @@ export async function applySettings(
   await openSettings(page);
   const trigger = await readSettingsTrigger(page);
   const model = await readModelName(page);
+  const thinking = request.thinking ? await readThinkingLevel(page) : undefined;
   const diffs = diffSettings(
     {
       mode: request.type,
@@ -366,8 +389,9 @@ export async function applySettings(
       outputs: request.outputs,
       ...(request.resolution ? { resolution: request.resolution } : {}),
       ...(request.duration ? { durationSec: request.duration } : {}),
+      ...(request.thinking ? { thinking: request.thinking } : {}),
     },
-    { ...trigger, model },
+    { ...trigger, ...(thinking ? { thinking } : {}), model },
   );
   if (diffs.length > 0) {
     await dismissOverlays(page);

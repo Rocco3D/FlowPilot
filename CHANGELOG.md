@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-16
+
+### Added
+
+- Thinking-level selection for image models that offer it (e.g. Nano Banana 3): `--thinking low|medium|high` on `flowpilot image`, `thinking` in `JobRequest` / `POST /jobs` and the MCP `generate_image` tool, verified in Flow's settings popover after selection
+
 ## [0.1.7] - 2026-12-16
 
 ### Fixed

@@ -15,6 +15,7 @@ interface GenerateOpts extends JsonOpt {
   ratio?: string;
   duration?: number;
   resolution?: string;
+  thinking?: string;
   outputs?: number;
   startFrame?: string;
   endFrame?: string;
@@ -67,6 +68,10 @@ function buildRequest(type: JobType, opts: GenerateOpts): JobRequestInput {
     ratio: opts.ratio,
     duration: video ? opts.duration : undefined,
     resolution: video ? opts.resolution : undefined,
+    thinking:
+      !video && opts.thinking !== undefined
+        ? (opts.thinking.toLowerCase() as JobRequestInput["thinking"])
+        : undefined,
     outputs: opts.outputs,
     startFrame: absolute(opts.startFrame),
     endFrame: video ? absolute(opts.endFrame) : undefined,
@@ -147,6 +152,8 @@ function register(program: Command, type: JobType, ctx: Ctx): void {
     cmd
       .option("--duration <seconds>", t("cli.generate.durationOption"), number)
       .option("--resolution <resolution>", t("cli.generate.resolutionOption"));
+  } else {
+    cmd.option("--thinking <level>", t("cli.generate.thinkingOption"));
   }
   cmd
     .option("--outputs <n>", t("cli.generate.outputsOption"), number)

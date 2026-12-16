@@ -223,6 +223,7 @@ Provide a JSON object with the following fields (from `JobRequest`):
 - `ratio` (string, optional): Aspect ratio (e.g., "16:9", "1:1", "9:16")
 - `duration` (integer, optional): Video duration in seconds (videos only)
 - `resolution` (string, optional): Resolution, when Flow offers a choice (e.g., "720p" for Omni)
+- `thinking` (string, optional): Thinking level for image models that offer it (e.g., Nano Banana 3): `"low"`, `"medium"`, or `"high"`
 - `outputs` (integer, optional): Number of outputs to generate (1–4). Defaults to the configured `outputs` (1), so a job that leaves it out follows `config.json`
 - `startFrame` (string, optional): Path to a starting frame image
 - `endFrame` (string, optional): Path to an ending frame image. Flow accepts it only together with `startFrame`: with an end frame alone it shows "A start frame is required when an end frame is provided" (seen with Veo 3.1 - Lite and Omni 1.2 Flash, November 2026)

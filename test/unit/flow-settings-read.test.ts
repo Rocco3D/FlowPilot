@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { projectIdFromHref } from "../../src/flow/navigation.js";
-import { CREDITS_RE, RATIO_ICON } from "../../src/flow/selectors.js";
+import { CREDITS_RE, RATIO_ICON, THINKING_CHIP_RE } from "../../src/flow/selectors.js";
 import {
   parseCredits,
   parseModelItem,
@@ -95,6 +95,17 @@ describe("ratio icons", () => {
     expect(RATIO_ICON["4:3"]).toBe("crop_landscape");
     expect(RATIO_ICON["3:4"]).toBe("crop_portrait");
     expect(new Set(Object.values(RATIO_ICON)).size).toBe(Object.keys(RATIO_ICON).length);
+  });
+});
+
+describe("thinking chip regex", () => {
+  it("matches only Low, Medium and High case-insensitively", () => {
+    for (const label of ["Low", "Medium", "High", "low", "HIGH"]) {
+      expect(THINKING_CHIP_RE.test(label)).toBe(true);
+    }
+    for (const label of ["Low quality", "Minimal", "Extreme", ""]) {
+      expect(THINKING_CHIP_RE.test(label)).toBe(false);
+    }
   });
 });
 

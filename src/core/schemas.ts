@@ -7,6 +7,10 @@ export type JobType = z.infer<typeof JobType>;
 export const Upscale = z.enum(["original", "1080p", "4k"]);
 export type Upscale = z.infer<typeof Upscale>;
 
+/** Thinking level for image models that offer it (e.g. Nano Banana 3). */
+export const ThinkingLevel = z.enum(["low", "medium", "high"]);
+export type ThinkingLevel = z.infer<typeof ThinkingLevel>;
+
 export const JobRequest = z.object({
   type: JobType,
   prompt: z.string().min(1),
@@ -14,6 +18,7 @@ export const JobRequest = z.object({
   ratio: z.string().optional(),
   duration: z.number().int().positive().optional(),
   resolution: z.string().optional(),
+  thinking: ThinkingLevel.optional(),
   outputs: z.number().int().min(1).max(4).default(1),
   startFrame: z.string().optional(),
   endFrame: z.string().optional(),
