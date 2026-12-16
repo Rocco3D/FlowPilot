@@ -132,6 +132,10 @@ export const selectors = {
     describe: 'Home button "New project"',
     locate: (page) => page.getByRole("button", { name: /new project/i }),
   },
+  projectsTab: {
+    describe: 'Home tab "Projects" (beside "Quick Flows")',
+    locate: (page) => page.getByRole("tab", { name: /projects/i }),
+  },
   projectTitle: {
     describe: 'Project page title field (input "Editable text")',
     locate: (page) => page.locator('input[aria-label="Editable text"]'),

@@ -31,13 +31,29 @@ export function projectIdFromHref(href: string, base: string): string | undefine
 
 export async function openHome(page: Page): Promise<void> {
   await page.goto(HOME_URL, { waitUntil: "domcontentloaded" });
-  // Either the signed-in home, a project, or a sign-in wall; a timeout is not an error here.
+  // Either the signed-in home or a sign-in wall; a timeout is not an error here. The home's prompt box belongs to
+  // Flow's agent and can show before the tabs, so it does not mean the home is ready.
   await selectors.newProjectButton
     .locate(page)
-    .or(selectors.promptBox.locate(page))
+    .or(selectors.projectsTab.locate(page))
     .or(selectors.signInButton.locate(page))
     .first()
     .waitFor({ state: "visible", timeout: 20000 })
+    .catch(() => undefined);
+  await showProjects(page);
+}
+
+/** Flow's home can open on its "Quick Flows" tab, which hides the projects: switches to "Projects" when it is there. */
+async function showProjects(page: Page): Promise<void> {
+  const tab = selectors.projectsTab.locate(page).first();
+  if (!(await tab.isVisible().catch(() => false))) return;
+  if ((await tab.getAttribute("aria-selected").catch(() => null)) === "true") return;
+  await clickRobust(tab);
+  await selectors.newProjectButton
+    .locate(page)
+    .or(selectors.projectsError.locate(page))
+    .first()
+    .waitFor({ state: "visible", timeout: 15000 })
     .catch(() => undefined);
 }
 
@@ -128,6 +144,8 @@ export async function deleteProject(page: Page, ref: string): Promise<ProjectRef
     !/flow\.google\.com$/.test(new URL(page.url()).hostname)
   ) {
     await openHome(page);
+  } else {
+    await showProjects(page);
   }
   const target = pickProject(await listProjects(page), ref);
   await clickRobust(projectDeleteButton(page, target.id));

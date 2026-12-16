@@ -6,7 +6,9 @@ person would. This is what it touches, what it assumes about it, and what to che
 ## The pages
 
 - **Home** (`https://flow.google.com/?hl=en`): where the sign-in state is read from. Signed in means the _New project_
-  button or the prompt box is visible, not signed in means the _Sign in_ button is.
+  button or the prompt box is visible, not signed in means the _Sign in_ button is. The home can open on its _Quick
+  Flows_ tab, which hides _New project_ and the projects: FlowPilot then switches to the _Projects_ tab, and Flow
+  remembers that choice in the Chrome profile.
 - **Project grid**: projects are found by their `/project/<uuid>` links, once the page's loading indicator is gone, in Flow's order, which is by creation, not by
   last use. A job without a project opens the first project on the grid, or creates one when the grid is empty. A job
   with a new project clicks _New project_ and, when a name is given, types it in the project title. When the home shows
