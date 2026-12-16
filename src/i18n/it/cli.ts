@@ -61,6 +61,7 @@ export default {
   "generate.ratioOption": "Proporzione d'aspetto",
   "generate.durationOption": "Durata in secondi",
   "generate.resolutionOption": "Risoluzione",
+  "generate.thinkingOption": "Livello di ragionamento: low, medium o high",
   "generate.outputsOption": "Numero di risultati",
   "generate.startFrameOption": "Percorso dell'immagine del fotogramma iniziale",
   "generate.endFrameOption":

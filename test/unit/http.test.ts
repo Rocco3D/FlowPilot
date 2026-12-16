@@ -208,11 +208,18 @@ describe("jobs", () => {
   });
 
   it("returns 400 on validation errors and bad JSON", async () => {
-    for (const body of [{ type: "image" }, "{nope"]) {
+    for (const body of [{ type: "image" }, { ...imageJob, thinking: "ultra" }, "{nope"]) {
       const res = await call("POST", "/jobs", body);
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: { code: "bad_request" } });
     }
+  });
+
+  it("stores thinking level on image jobs", async () => {
+    const res = await call("POST", "/jobs", { ...imageJob, thinking: "medium" });
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as Job;
+    expect(created.request).toMatchObject({ type: "image", thinking: "medium" });
   });
 
   it("returns 413 for oversized bodies", async () => {

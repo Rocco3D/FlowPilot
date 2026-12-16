@@ -147,6 +147,33 @@ describe("mcp server", () => {
     });
   });
 
+  it("generate_image exposes and forwards thinking level while generate_video omits it", async () => {
+    const { tools } = await mcp.listTools();
+    const imageSchema = tools.find((t) => t.name === "generate_image")?.inputSchema as {
+      properties?: { thinking?: { enum?: string[] } };
+    };
+    const videoSchema = tools.find((t) => t.name === "generate_video")?.inputSchema as {
+      properties?: Record<string, unknown>;
+    };
+    expect(imageSchema.properties?.thinking?.enum).toEqual(["low", "medium", "high"]);
+    expect(videoSchema.properties).not.toHaveProperty("thinking");
+
+    const { isError } = await call("generate_image", {
+      prompt: "a cat",
+      thinking: "high",
+      wait: false,
+    });
+    expect(isError).toBeFalsy();
+    expect(posted).toMatchObject({ type: "image", prompt: "a cat", thinking: "high" });
+
+    const invalid = await call("generate_image", {
+      prompt: "a cat",
+      thinking: "extreme",
+      wait: false,
+    });
+    expect(invalid.isError).toBe(true);
+  });
+
   it("list_media passes the project and reports that the list waited", async () => {
     const { isError, text } = await call("list_media", { project: "P" });
     expect(isError).toBeFalsy();

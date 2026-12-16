@@ -196,6 +196,27 @@ describe("cli generation", () => {
     expect(seen.find((s) => s.method === "POST")?.body).toMatchObject({ outputs: 2 });
   });
 
+  it("sends thinking level for image and rejects it for video", async () => {
+    expect(
+      await cli("image", "--prompt", "hi", "--model", "i", "--thinking", "High", "--no-wait"),
+    ).toBe(0);
+    expect(seen.find((s) => s.method === "POST")?.body).toMatchObject({
+      type: "image",
+      model: "i",
+      thinking: "high",
+    });
+
+    seen.length = 0;
+    expect(await cli("image", "--prompt", "hi", "--no-wait")).toBe(0);
+    expect(seen.find((s) => s.method === "POST")?.body).not.toHaveProperty("thinking");
+
+    seen.length = 0;
+    expect(await cli("video", "--prompt", "hi", "--thinking", "high", "--yes", "--no-wait")).toBe(
+      1,
+    );
+    expect(seen.some((s) => s.method === "POST")).toBe(false);
+  });
+
   it("video waits until done and prints the result paths", async () => {
     const code = await cli("video", "--prompt", "hi", "--duration", "8", "--yes");
     expect(code).toBe(0);

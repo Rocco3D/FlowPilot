@@ -51,23 +51,23 @@ is a CSS selector plus visible text, an accessible name, or a placeholder, becau
 
 What a job needs on the project page:
 
-| Element                                                                                                 | Used for                                                                    |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Project title field (`Editable text`)                                                                   | Naming a new project; Flow then shows the name in the tab title             |
-| Prompt box                                                                                              | Clearing the composer, typing the prompt                                    |
-| Submit button                                                                                           | Starting the generation, and waiting for it to become available again       |
-| Settings trigger                                                                                        | The summary line of the current settings (`Video · 720p · 8s crop_16_9 x1`) |
-| Mode buttons                                                                                            | Video or image mode                                                         |
-| Model dropdown (_Select model family_) and menu items                                                   | Reading the available models and choosing one                               |
-| Output chips (`x1`–`x4`), resolution chips (`720p`, `1080p`), duration chips (`4s`)                     | Reading the settings currently in effect                                    |
-| Ratio chips (video), _Aspect ratio_ menu (image), _Length_ slider                                       | Setting the ratio and the length                                            |
-| Credit line (`Use N credits`)                                                                           | The cost, read before submitting                                            |
-| Add media dialog, ingredient chips, frame slots                                                         | Reference images, characters, start and end frames                          |
-| Viewer _Download media_ button                                                                          | Downloading each result                                                     |
-| Quality menu (`1K Original size`, `2K Upscaled`, `720p Original size`, `1080p Upscaled`, `4K Upscaled`) | Choosing the download quality                                               |
-| Viewer thumbnail rail                                                                                   | Listing the media of a project                                              |
-| Result _More options_ menu, _Rename_ item, title field being edited                                     | Renaming a result in Flow, when the job asks for it                         |
-| Ingredients panel _Characters_ tab and its _Select project_ picker                                      | Characters, from the project of the job or from another one                 |
+| Element                                                                                                                       | Used for                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Project title field (`Editable text`)                                                                                         | Naming a new project; Flow then shows the name in the tab title             |
+| Prompt box                                                                                                                    | Clearing the composer, typing the prompt                                    |
+| Submit button                                                                                                                 | Starting the generation, and waiting for it to become available again       |
+| Settings trigger                                                                                                              | The summary line of the current settings (`Video · 720p · 8s crop_16_9 x1`) |
+| Mode buttons                                                                                                                  | Video or image mode                                                         |
+| Model dropdown (_Select model family_) and menu items                                                                         | Reading the available models and choosing one                               |
+| Output chips (`x1`–`x4`), resolution chips (`720p`, `1080p`), duration chips (`4s`), thinking chips (`Low`, `Medium`, `High`) | Reading and setting the options currently in effect                         |
+| Ratio chips (video), _Aspect ratio_ menu (image), _Length_ slider                                                             | Setting the ratio and the length                                            |
+| Credit line (`Use N credits`)                                                                                                 | The cost, read before submitting                                            |
+| Add media dialog, ingredient chips, frame slots                                                                               | Reference images, characters, start and end frames                          |
+| Viewer _Download media_ button                                                                                                | Downloading each result                                                     |
+| Quality menu (`1K Original size`, `2K Upscaled`, `720p Original size`, `1080p Upscaled`, `4K Upscaled`)                       | Choosing the download quality                                               |
+| Viewer thumbnail rail                                                                                                         | Listing the media of a project                                              |
+| Result _More options_ menu, _Rename_ item, title field being edited                                                           | Renaming a result in Flow, when the job asks for it                         |
+| Ingredients panel _Characters_ tab and its _Select project_ picker                                                            | Characters, from the project of the job or from another one                 |
 
 What a character job needs on the character pages: the fields, buttons and tabs listed above, the image model menu,
 the _Select media_ dialog, the _Select a voice_ dialog (search, the voices, _Sample dialogue_, _Customize performance_,

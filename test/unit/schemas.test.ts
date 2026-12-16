@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ContinueRequest,
   ExtendFields,
   JobRequest,
+  ThinkingLevel,
   VideoEditFields,
   VideoEditRequest,
 } from "../../src/core/schemas.js";
@@ -19,6 +21,35 @@ describe("JobRequest", () => {
 
   it("rejects an empty prompt", () => {
     expect(JobRequest.safeParse({ type: "video", prompt: "" }).success).toBe(false);
+  });
+
+  it("accepts valid thinking levels and leaves thinking optional", () => {
+    expect(JobRequest.parse({ type: "image", prompt: "a cat" }).thinking).toBeUndefined();
+    for (const level of ["low", "medium", "high"] as const) {
+      expect(ThinkingLevel.parse(level)).toBe(level);
+      expect(JobRequest.parse({ type: "image", prompt: "a cat", thinking: level }).thinking).toBe(
+        level,
+      );
+    }
+  });
+
+  it("rejects unknown thinking levels", () => {
+    expect(
+      JobRequest.safeParse({ type: "image", prompt: "a cat", thinking: "extreme" }).success,
+    ).toBe(false);
+    expect(JobRequest.safeParse({ type: "image", prompt: "a cat", thinking: "High" }).success).toBe(
+      false,
+    );
+  });
+
+  it("omits thinking from ContinueRequest", () => {
+    const parsed = ContinueRequest.parse({
+      type: "continue",
+      mediaId: "m1",
+      prompt: "next",
+      thinking: "high",
+    });
+    expect("thinking" in parsed).toBe(false);
   });
 });
 

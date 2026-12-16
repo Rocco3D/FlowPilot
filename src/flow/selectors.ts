@@ -26,6 +26,7 @@ export const PROJECT_PATH_RE = /\/project\/([0-9a-f-]+)/i;
 export const OUTPUT_CHIP_RE = /^x[1-4]$/;
 export const RESOLUTION_CHIP_RE = /^\d{3,4}p$/;
 export const DURATION_CHIP_RE = /^\d+s$/;
+export const THINKING_CHIP_RE = /^(Low|Medium|High)$/i;
 export const FLOW_IMAGE_RE = /flow-content\.google\/image\/([0-9a-f-]+)/i;
 /** Media hosts of result images; video thumbnails are recognised by structure, not by host. */
 export const RESULT_IMAGE_HOST_RE = /^https?:\/\/(flow-content\.google|flow\.google\.com)\//i;
@@ -459,12 +460,20 @@ export const selectors = {
 /** Selectors that must exist on an open project page (popover closed). */
 export const PROJECT_PAGE_SELECTORS = ["promptBox", "submitButton", "settingsTrigger"] as const;
 
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const modeButton = (page: Page, mode: "video" | "image") =>
   chip(page, mode === "video" ? /Video$/ : /Image$/);
 export const ratioChip = (page: Page, ratio: string) =>
   chip(page, new RegExp(`^${RATIO_ICON[ratio]}`));
 export const resolutionChips = (page: Page) => chip(page, RESOLUTION_CHIP_RE);
 export const durationChips = (page: Page) => chip(page, DURATION_CHIP_RE);
+export const thinkingChips = (page: Page) =>
+  page.locator("button[role=radio]").filter({ hasText: THINKING_CHIP_RE });
+export const thinkingChip = (page: Page, level: string) =>
+  thinkingChips(page).filter({ hasText: new RegExp(`^${escapeRe(level)}$`, "i") });
+export const checkedThinkingChip = (page: Page) =>
+  page.locator('button[role=radio][aria-checked="true"]').filter({ hasText: THINKING_CHIP_RE });
 /** Item of the open image ratio menu, e.g. "4:3 TV". */
 export const ratioMenuItem = (page: Page, ratio: string) =>
   page.getByRole("menuitemradio").filter({ hasText: new RegExp(`^${ratio}\\b`) });
@@ -573,7 +582,6 @@ export const voiceDialogButton = (page: Page, text: RegExp) =>
     .filter({ hasText: /select a voice/i })
     .locator("button")
     .filter({ hasText: text });
-const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Asset option of the frame picker whose name starts with an uploaded file's base name. */
 export const framePanelAsset = (page: Page, basename: string) =>
   panelOf(page).getByRole("option", {

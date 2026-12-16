@@ -239,6 +239,39 @@ describe("diffSettings", () => {
     expect(diffSettings({ mode: "video", outputs: 1 }, video)).toEqual([]);
     expect(diffSettings({ ...video, durationSec: 4 }, video)).toHaveLength(1);
   });
+
+  it("checks thinking only when requested and compares case-insensitively", () => {
+    expect(
+      diffSettings(wanted, {
+        mode: "image",
+        model: "Nano Banana 2",
+        ratio: "1:1",
+        outputs: 1,
+        thinking: "medium",
+      }),
+    ).toEqual([]);
+    expect(
+      diffSettings(
+        { ...wanted, thinking: "high" },
+        { mode: "image", model: "Nano Banana 2", ratio: "1:1", outputs: 1, thinking: "High" },
+      ),
+    ).toEqual([]);
+    const mismatch = diffSettings(
+      { ...wanted, thinking: "high" },
+      { mode: "image", model: "Nano Banana 2", ratio: "1:1", outputs: 1, thinking: "low" },
+    );
+    expect(mismatch).toHaveLength(1);
+    expect(mismatch[0]).toContain("thinking");
+    expect(mismatch[0]).toContain("high");
+    expect(mismatch[0]).toContain("low");
+
+    const missing = diffSettings(
+      { ...wanted, thinking: "high" },
+      { mode: "image", model: "Nano Banana 2", ratio: "1:1", outputs: 1 },
+    );
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toContain("none");
+  });
 });
 
 describe("splitPrompt", () => {
